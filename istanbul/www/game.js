@@ -3,17 +3,30 @@ const canvas = document.getElementById("c"), ctx = canvas.getContext("2d"), msg 
 const H = Art.H, FLOOR = 190;
 const BACK = 171, FRONT = 212; // yürünebilir derinlik şeridi (ayakların ekran y'si)
 const LIFT = 22; // arka katmanlar kaldırıma yer açmak için yukarı alınır
-let W = 468; // S25 FE yatay: 2340x1080 = 468x216 piksel, 5 kat büyütme
-function resize() {
-  W = Math.round(H * innerWidth / innerHeight);
-  canvas.width = W; canvas.height = H; ctx.imageSmoothingEnabled = false;
+let W = 468, sky, shade, layers, ground, drawTrees, drawFront;
+function build() {
+  Art.setScale(canvas.height / H);
+  layers = [ // [karo, kaydırma katsayısı]
+    [Art.clouds(), .03], [Art.far(), .08], [Art.oldCity(), .18], [Art.bosphorus(), .3], [Art.shore(), .5]];
+  ground = Art.ground();
+  drawTrees = chunked(Art.trees, 200); drawFront = chunked(Art.front, 260);
 }
-addEventListener("resize", resize); resize();
-
-const sky = Art.sky();
-const layers = [ // [karo, kaydırma katsayısı]
-  [Art.clouds(), .03], [Art.far(), .08], [Art.oldCity(), .18], [Art.bosphorus(), .3], [Art.shore(), .5]];
-const ground = Art.ground();
+// Ekran çözünürlüğünde çiz (S25 FE: 2340x1080); oyun koordinatları 216 birim yükseklikte.
+function resize() {
+  const h = Math.min(1080, Math.round(innerHeight * devicePixelRatio));
+  const w = Math.round(h * innerWidth / innerHeight), rebuild = h !== canvas.height || !layers;
+  canvas.width = w; canvas.height = h; W = w * H / h;
+  ctx.imageSmoothingQuality = "high";
+  if (rebuild) build();
+  // gökyüzü + güneş ışıması ve köşe gölgesi
+  sky = Art.make(W, H); shade = Art.make(W, H);
+  const g = sky.getContext("2d"), sx = W * .7, sy = 112;
+  g.drawImage(Art.sky(), 0, 0, W, H);
+  Art.oval(g, sx, sy, 150, 150, Art.rad(g, sx, sy, 150, "#fffbd0ee", "#ffdf8855", "#ffc06000"));
+  Art.oval(g, sx, sy, 17, 17, "#fffce0");
+  const v = shade.getContext("2d");
+  v.fillStyle = Art.rad(v, W / 2, H / 2, W * .66, "#0000", "#0000", "#3a0f2870"); v.fillRect(0, 0, W, H);
+}
 
 // Parça geri dönüşümü: yalnızca kameraya yakın parçalar bellekte tutulur.
 function chunked(build, width) {
@@ -21,10 +34,10 @@ function chunked(build, width) {
   return (scroll, lo, hi) => {
     const a = Math.floor((scroll + lo) / width), b = Math.floor((scroll + hi) / width);
     for (const k of live.keys()) if (k < a - 1 || k > b + 1) live.delete(k);
-    for (let i = a; i <= b; i++) { if (!live.has(i)) live.set(i, build(i)); ctx.drawImage(live.get(i), Math.round(i * width - scroll), 0); }
+    for (let i = a; i <= b; i++) { if (!live.has(i)) live.set(i, build(i)); ctx.drawImage(live.get(i), i * width - scroll, 0, width, H); }
   };
 }
-const drawTrees = chunked(Art.trees, 200), drawFront = chunked(Art.front, 260);
+addEventListener("resize", resize); resize();
 
 const keys = {}, pressed = {};
 function setKey(k, v) {
@@ -49,7 +62,7 @@ let best = +localStorage.getItem("best") || 0, started = false, s;
 function reset() {
   s = { x: 0, d: FLOOR, y: 0, vx: 0, vd: 0, vy: 0,   // d: derinlik, y: zıplama yüksekliği (yukarı negatif)
         face: 1, step: 0, attack: 0, dash: 0, cool: 0, hurt: 0, hp: 3, score: 0,
-        cam: -W * .4, zoom: 1, next: 260, items: [], over: false };
+        cam: -W * .4, zoom: 1.04, next: 260, items: [], over: false };
 }
 function start() {
   if (s.over) { if (s.hurt > 0) return; reset(); }
@@ -103,7 +116,8 @@ function update(dt) {
   }
   s.items = s.items.filter(i => !i.gone);
   s.cam += (s.x - W * (s.face > 0 ? .38 : .62) - s.cam) * Math.min(1, dt * 4);
-  const want = s.dash > 0 || (keys.run && move) ? .96 : duck ? 1.08 : 1; // zoom paralaksı
+  // zoom paralaksı: 1'in altına inmez, yoksa katman kenarları görünür
+  const want = s.dash > 0 || (keys.run && move) ? 1 : duck ? 1.11 : 1.04;
   s.zoom += (want - s.zoom) * Math.min(1, dt * 5);
 }
 
@@ -112,77 +126,119 @@ function zoomed(depth, draw) {
   const z = 1 + (s.zoom - 1) * depth;
   ctx.save(); ctx.translate(W / 2, FLOOR); ctx.scale(z, z); ctx.translate(-W / 2, -FLOOR); draw(); ctx.restore();
 }
-function tile(img, scroll) {
-  const P = img.width; let x = -(((Math.round(scroll) % P) + P) % P) - P;
-  for (; x < W + 40; x += P) ctx.drawImage(img, x, 0);
+function tile(img, scroll, y0 = 0, y1 = H) { // yalnızca görünen satırlar çizilir
+  const k = img.height / H;
+  const P = img.lw; let x = -(((scroll % P) + P) % P) - P;
+  for (; x < W + 40; x += P) ctx.drawImage(img, 0, y0 * k, img.width, (y1 - y0) * k, x, y0, P + .4, y1 - y0);
 }
 
-const hero = Art.make(32, 40), hp = Art.pen(hero.getContext("2d"));
-const outline = Art.make(32, 40); // koyu dış çizgi karakteri arka plandan ayırır
+const { TAU, lin, rad, paint, path, box, oval, line } = Art;
+const INK = "#2b1424";
+// kalın dış çizgili uzuv
+function limb(g, col, w, ...pts) { line(g, INK, w + 1.8, ...pts); line(g, col, w, ...pts); }
+
+// Özgün karakter: kasketli, turuncu atkılı genç gezgin
 function drawHero(duck) {
-  const g = hero.getContext("2d"), R = hp.R; g.clearRect(0, 0, 32, 40);
-  const moving = Math.hypot(s.vx, s.vd) > 1, air = s.y < 0, a = air ? 4 : moving ? Math.round(Math.sin(s.step) * 5) : 0;
-  const d = duck ? 8 : 0;
-  R("#1d2942", 12 - a / 2, 28 + d / 2, 4, 10 - d / 2); R("#2c3d63", 17 + a / 2, 28 + d / 2, 4, 10 - d / 2);
-  R("#6b3b22", 11 - a, 37, 6, 3); R("#84492a", 17 + a, 37, 6, 3);
-  R("#1f8f8a", 10, 17 + d, 13, 13 - d / 2); R("#f3efe2", 15, 17 + d, 3, 8); R("#d9a441", 10, 27 + d / 2, 13, 2);
-  R("#e8b08a", 11, 6 + d, 11, 11); R("#3a2318", 9, 4 + d, 13, 5); R("#3a2318", 9, 8 + d, 3, 7); R("#1b1b1b", 18, 10 + d, 2, 2);
-  R("#f08a24", 10, 16 + d, 13, 3); R("#f08a24", 10 - (moving ? 7 : 2), 17 + d + (moving ? Math.round(Math.sin(s.step * 2)) : 2), 8, 3);
-  if (s.attack > 0) { R("#e8b08a", 21, 20 + d, 8, 3); R("#fff6c4", 29, 15 + d, 2, 13); R("#ffd34d", 27, 14 + d, 2, 2); R("#ffd34d", 27, 28 + d, 2, 2); }
-  else R("#e8b08a", 16 - a / 2, 23 + d, 3, 5);
-  const o = outline.getContext("2d"); o.globalCompositeOperation = "source-over"; o.clearRect(0, 0, 32, 40);
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) o.drawImage(hero, dx, dy);
-  o.globalCompositeOperation = "source-in"; o.fillStyle = "#14101f"; o.fillRect(0, 0, 32, 40);
-  o.globalCompositeOperation = "source-over"; o.drawImage(hero, 0, 0);
-  ctx.save(); ctx.translate(Math.round(s.x - s.cam), Math.round(s.d + s.y)); ctx.scale(s.face, 1);
-  if (s.dash > 0) { ctx.globalAlpha = .3; ctx.drawImage(outline, -34, -40); ctx.globalAlpha = 1; }
-  if (s.hurt <= 0 || Math.floor(s.hurt * 12) % 2) ctx.drawImage(outline, -16, -40);
-  ctx.restore();
+  const g = ctx, moving = Math.hypot(s.vx, s.vd) > 1, air = s.y < 0;
+  const sw = air ? .7 : moving ? Math.sin(s.step) : 0, bob = moving && !air ? Math.abs(Math.cos(s.step)) * 1.5 : 0;
+  const t = performance.now() / 1000;
+  g.save(); g.translate(s.x - s.cam, s.d + s.y); g.scale(s.face, 1);
+  if (s.hurt > 0 && !(Math.floor(s.hurt * 12) % 2)) g.globalAlpha = .35;
+  if (s.dash > 0) for (let i = 1; i < 4; i++) oval(g, -i * 10, -18, 9, 13, `rgba(255,214,150,${.28 - i * .06})`);
+  const hip = duck ? -8 : -14 - bob, top = hip - (duck ? 10 : 14);
+  const leg = (k, col) => {
+    const fx = sw * k * 8, fy = air ? -4 - k * 2 : -Math.max(0, Math.cos(s.step) * k) * 4 * (moving ? 1 : 0) - 1.5;
+    limb(g, col, 4.2, [k, hip], [fx * .5 + (duck ? 6 : 2.5), (hip + fy) / 2], [fx + k * 2, fy - 1]);
+    box(g, fx + k * 2 - 3, fy - 2.6, 8.4, 4.4, 2, lin(g, 0, fy - 3, 0, fy + 2, "#c4713a", "#6b3326"), INK, .9);
+  };
+  leg(-1, "#2c3a5e");
+  limb(g, "#176b6e", 3.4, [-1, top + 4], [-5 + sw * 3, top + 9], [-4 + sw * 7, top + 13]);
+  leg(1, "#465a86");
+  // atkının uçuşan ucu
+  const wave = Math.sin(t * 9) * (moving ? 3 : 1);
+  path(g, [[-2, top], [-12, top - 1 + wave], [-20, top + 2 - wave], [-18, top + 6], [-11, top + 3 + wave * .5], [-2, top + 4]], lin(g, -20, 0, 0, 0, "#c94a25", "#ff9b34"), INK, .9);
+  box(g, -6.5, top, 13, hip - top + 2, 5, lin(g, -6, 0, 7, 0, "#14525f", "#1f8f8a", "#67c9a4"), INK, 1);
+  line(g, "#f7ecd0", 1.6, [2.5, top + 3], [2, hip - 1]); box(g, -6.5, hip - 2, 13, 2.8, 1, "#e0a63f", INK, .6);
+  box(g, -9.5, top + 3, 5.5, 8, 2.5, lin(g, -9, 0, -4, 0, "#5d3526", "#a8683a"), INK, .9); // sırt çantası
+  // baş
+  const hy = top - 7;
+  oval(g, 1, hy, 8, 8.2, rad(g, 4, hy - 2, 13, "#ffd3a6", "#e8a075", "#b96a58"), INK, 1);
+  path(g, [[-7, hy - 2], [-8, hy + 4], [-4.5, hy + 6], [-3.5, hy + 1]], "#5a2c22", INK, .6);
+  g.beginPath(); g.moveTo(-8, hy - 2); g.bezierCurveTo(-8, hy - 13, 10, hy - 13, 9.5, hy - 3.5); g.closePath();
+  paint(g, lin(g, -8, hy - 10, 9, hy - 4, "#4b2338", "#a8434a", "#e2714d"), INK, 1);
+  box(g, 5, hy - 5, 8.5, 2.6, 1.3, "#7a2e3e", INK, .8);
+  const blink = t % 3.2 < .12;
+  oval(g, 5, hy + .2, 1.9, blink ? .3 : 2.4, "#fff8ea", INK, .5); if (!blink) oval(g, 5.6, hy + .5, 1, 1.4, "#2b1424");
+  oval(g, 9, hy + 2.5, 1.7, 1.4, "#e8966e"); line(g, INK, .7, [4.5, hy + 5], [7, hy + 4.5]);
+  oval(g, -1, hy + 1.5, 1.8, 2.4, "#e8a075", INK, .6);
+  box(g, -5.5, top - 1.5, 13, 4.6, 2.2, lin(g, -5, 0, 7, 0, "#b63f27", "#ffa23a"), INK, .9);
+  // ön kol
+  if (s.attack > 0) {
+    limb(g, "#2aa093", 3.8, [1, top + 4], [8, top + 6], [14, top + 5]); oval(g, 15, top + 5, 2.6, 2.6, "#f0b083", INK, .8);
+    g.beginPath(); g.arc(8, top + 6, 17, -1.1, 1.1); g.strokeStyle = "#fff2b8cc"; g.lineWidth = 3.5; g.stroke();
+  } else {
+    const hx = 3 - sw * 7, hand = top + 13 - (air ? 7 : 0);
+    limb(g, "#2aa093", 3.8, [1, top + 4], [-sw * 3 + 2, top + 9], [hx, hand]); oval(g, hx, hand + 1, 2.3, 2.3, "#f0b083", INK, .8);
+  }
+  g.restore();
 }
 
 function drawItem(i, t) {
-  const p = Art.pen(ctx), x = Math.round(i.x - s.cam), y = Math.round(i.d + i.y);
+  const g = ctx, x = i.x - s.cam, y = i.d + i.y;
   if (x < -30 || x > W + 30) return;
   if (i.t === "simit") {
-    const cy = y - 6 + Math.round(Math.sin(t * 4 + i.x));
-    p.disc("#7a3d12", x, cy, 7); p.disc("#d98a2b", x, cy, 6); p.disc("#7a3d12", x, cy, 2); p.disc("#4f8fc4", x, cy, 1);
-    for (const [a, b] of [[-4, -2], [0, -5], [4, -1], [-2, 4], [3, 3]]) p.R("#fff0c0", x + a, cy + b, 1, 1);
+    const cy = y - 8 + Math.sin(t * 4 + i.x) * 1.5;
+    oval(g, x, cy, 15, 15, rad(g, x, cy, 15, "#ffe98a77", "#ffd05a00"));
+    g.beginPath(); g.arc(x, cy, 5.6, 0, TAU);
+    g.strokeStyle = INK; g.lineWidth = 6.2; g.stroke();
+    g.strokeStyle = lin(g, x - 7, cy + 7, x + 7, cy - 7, "#8a3f1c", "#d67a25", "#ffc456"); g.lineWidth = 4.4; g.stroke();
+    for (let k = 0; k < 11; k++) oval(g, x + Math.cos(k * 1.9) * (4.6 + k % 3), cy + Math.sin(k * 1.9) * (4.6 + k % 3), .7, .5, "#fff0c4");
   } else if (i.t === "box") {
-    p.R("#3d2414", x - 9, y - 17, 18, 17); p.R("#a9713d", x - 7, y - 15, 14, 13);
-    for (let k = 0; k < 12; k++) p.R("#5c3820", x - 6 + k, y - 14 + k, 2, 2);
+    box(g, x - 9.5, y - 18, 19, 18, 2, lin(g, x - 9, 0, x + 10, 0, "#6b3026", "#b4672f", "#eaa04c"), INK, 1.2);
+    for (const k of [-3.5, 3]) line(g, "#5a2a22", .7, [x + k, y - 15], [x + k, y - 3]);
+    limb(g, "#b96c32", 2.4, [x - 6.5, y - 15], [x + 6.5, y - 3]);
+    for (const yy of [y - 18, y - 3.5]) box(g, x - 10.5, yy, 21, 3.5, 1, lin(g, x - 10, 0, x + 10, 0, "#7b3a28", "#f2ac55"), INK, .9);
   } else {
-    const f = Math.sin(t * 10) > 0 ? -5 : 2;
-    p.R("#f7f9fb", x - 7, y - 8, 13, 5); p.R("#f7f9fb", x - 10, y - 10, 5, 5); p.R("#f2a62c", x - 14, y - 8, 4, 2); p.R("#111", x - 9, y - 9, 1, 1);
-    p.R("#a9bccb", x - 3, y - 8 + f, 7, 4); p.R("#3b4656", x + 2, y - 8 + f, 4, 2);
+    const f = Math.sin(t * 10) * 7;
+    path(g, [[x - 1, y - 7], [x + 9, y - 8 - f * .6], [x + 4, y - 4]], "#8d93a8", INK, .8);
+    oval(g, x + 1, y - 5, 8, 4.2, lin(g, 0, y - 9, 0, y, "#fffaf0", "#c9b8bc"), INK, 1);
+    path(g, [[x + 7, y - 6], [x + 14, y - 8], [x + 8, y - 3]], "#e8dcd4", INK, .7);
+    oval(g, x - 6, y - 8, 4, 3.8, "#fffaf0", INK, .9); path(g, [[x - 9.5, y - 9], [x - 15, y - 7], [x - 9, y - 6]], "#ffa530", INK, .6); oval(g, x - 7, y - 9, .8, .8, INK);
+    path(g, [[x - 3, y - 7], [x + 3, y - 10 - f], [x + 13, y - 9 - f * 1.2], [x + 5, y - 5]], lin(g, x - 3, 0, x + 13, 0, "#fffaf0", "#9b9fb4"), INK, .9);
   }
 }
 
 function shadow(x, d, w) {
-  const p = Art.pen(ctx); ctx.globalAlpha = .35;
-  p.R("#0b0913", x - s.cam - w / 2, d - 2, w, 3); p.R("#0b0913", x - s.cam - w / 2 + 2, d - 3, w - 4, 5);
-  ctx.globalAlpha = 1;
+  oval(ctx, x - s.cam - 2, d - .5, w * .65, 2.8, "#2a0c1c66");
 }
 
 function render(t) {
+  ctx.setTransform(canvas.height / H, 0, 0, canvas.height / H, 0, 0);
+  ctx.lineJoin = ctx.lineCap = "round";
   ctx.drawImage(sky, 0, 0, W, H);
-  Art.pen(ctx).disc("#fff3b0", Math.round(W * .82), 30, 13);
   layers.forEach(([img, f], n) => zoomed(f, () => {
-    ctx.save(); if (n) ctx.translate(0, -LIFT); tile(img, s.cam * f + (n === 0 ? t * 3 : 0)); ctx.restore();
+    ctx.save(); if (n) ctx.translate(0, -LIFT); tile(img, s.cam * f + (n === 0 ? t * 3 : 0), 0, n ? 194 : 120); ctx.restore();
   }));
   zoomed(.7, () => { ctx.save(); ctx.translate(0, -LIFT); drawTrees(s.cam * .7, -40, W + 40); ctx.restore(); });
   zoomed(1, () => {
-    tile(ground, s.cam);
+    tile(ground, s.cam, 142);
     for (const i of s.items) shadow(i.x, i.d, i.t === "box" ? 20 : 12);
-    shadow(s.x, s.d, 16);
+    shadow(s.x, s.d, 17);
     // Öndeki (büyük d) sonra çizilir: karakter nesnelerin önünden ve arkasından geçer.
     const order = [...s.items.map(i => [i.d, () => drawItem(i, t)]), [s.d, () => drawHero(keys.duck && s.y >= 0)]];
     for (const [, draw] of order.sort((a, b) => a[0] - b[0])) draw();
   });
-  // Ön plan karakteri kapatırken yarı saydam kalır.
-  ctx.globalAlpha = .88; zoomed(1.6, () => drawFront(s.cam * 1.6, -60, W + 60)); ctx.globalAlpha = 1;
-  ctx.font = "bold 10px monospace"; ctx.fillStyle = "#101a2ccc"; ctx.fillRect(W / 2 - 80, 5, 160, 15);
-  ctx.textAlign = "center"; ctx.fillStyle = "#fff";
-  ctx.fillText(`${"♥".repeat(s.hp)}${"♡".repeat(3 - s.hp)}  SİMİT PUANI ${s.score}`, W / 2, 16);
+  // güneşte süzülen toz zerreleri
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 137.5 + t * (4 + i % 5) - s.cam * 1.2) % (W + 20) + W + 20) % (W + 20) - 10, y = 40 + (i * 53) % 160 + Math.sin(t + i) * 5;
+    oval(ctx, x, y, .7 + i % 3 * .35, .7 + i % 3 * .35, "#fff0b477");
+  }
+  zoomed(1.6, () => drawFront(s.cam * 1.6, -60, W + 60));
+  ctx.drawImage(shade, 0, 0, W, H);
+  box(ctx, W / 2 - 84, 5, 168, 17, 8, lin(ctx, 0, 5, 0, 22, "#fff0cc", "#e7b980"), "#4e2c22", 1.6);
+  ctx.textAlign = "center"; ctx.font = "bold 10px serif";
+  ctx.fillStyle = "#b3402b"; ctx.fillText(`${"♥".repeat(s.hp)}${"♡".repeat(3 - s.hp)}`, W / 2 - 52, 17);
+  ctx.fillStyle = "#4e2c22"; ctx.fillText(`SİMİT PUANI ${s.score}`, W / 2 + 20, 17);
 }
 
 let last = performance.now(), clock = 0;

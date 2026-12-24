@@ -1,168 +1,252 @@
 "use strict";
-// Özgün piksel çizimleri. Bütün katmanlar kodla üretilir ve yatayda dikişsiz tekrar eder.
+// Özgün vektör boyama çizimleri. Koordinatlar 216 birim yükseklikte; S ile ekran çözünürlüğünde üretilir.
 const Art = (() => {
-  const H = 216;
-  const make = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const H = 216, TAU = Math.PI * 2;
+  let S = 5;
   const rng = s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
-  function pen(g) {
-    const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-    const disc = (c, x, y, r) => { for (let i = -r; i <= r; i++) { const d = Math.round(Math.sqrt(r * r - i * i)); R(c, x - d, y + i, d * 2 + 1, 1); } };
-    // Yarım (soğan olmayan, basık Osmanlı) kubbe
-    const dome = (c, x, base, rx, ry) => { for (let i = 0; i <= ry; i++) { const d = rx * Math.sqrt(1 - (i / ry) ** 2); R(c, x - d, base - i, d * 2 + 1, 1); } };
-    const tri = (c, x, base, w, h) => { for (let i = 0; i < h; i++) { const d = w / 2 * (1 - i / h); R(c, x - d, base - i, d * 2 + 1, 1); } };
-    return { R, disc, dome, tri };
+  function make(w, h) {
+    const c = document.createElement("canvas"); c.width = Math.ceil(w * S); c.height = Math.ceil(h * S);
+    c.lw = w; c.lh = h; const g = c.getContext("2d"); g.scale(c.width / w, c.height / h); g.lineJoin = g.lineCap = "round";
+    return c;
   }
-  // Bir katman: genişliği P olan karo; taşan parçalar diğer kenardan devam eder.
-  function layer(P, paint, haze = 0, hazeColor = "#a9d4f2") {
+  // --- fırçalar ---
+  const lin = (g, x0, y0, x1, y1, ...cols) => { const gr = g.createLinearGradient(x0, y0, x1, y1); cols.forEach((c, i) => gr.addColorStop(i / (cols.length - 1), c)); return gr; };
+  const rad = (g, x, y, r, ...cols) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); cols.forEach((c, i) => gr.addColorStop(i / (cols.length - 1), c)); return gr; };
+  function paint(g, fill, ink, w = .8) { if (fill) { g.fillStyle = fill; g.fill(); } if (ink) { g.strokeStyle = ink; g.lineWidth = w; g.stroke(); } }
+  function path(g, pts, fill, ink, w) { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); paint(g, fill, ink, w); }
+  function box(g, x, y, w, h, r, fill, ink, lw) { g.beginPath(); g.roundRect(x, y, w, h, r); paint(g, fill, ink, lw); }
+  function oval(g, x, y, rx, ry, fill, ink, w) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); paint(g, fill, ink, w); }
+  function line(g, col, w, ...pts) { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
+  // duvar: güneş sağdan vurur
+  const wall = (g, x, y, w, h, [lit, mid, dark], ink) => box(g, x, y, w, h, .8, lin(g, x, 0, x + w, 0, dark, mid, lit), ink, .7);
+  function dome(g, x, base, rx, ry, [lit, mid, dark], ink) {
+    g.beginPath(); g.moveTo(x - rx, base); g.bezierCurveTo(x - rx, base - ry * 1.3, x + rx, base - ry * 1.3, x + rx, base); g.closePath();
+    paint(g, rad(g, x + rx * .45, base - ry * .7, rx * 1.7, lit, mid, dark), ink, .7);
+    for (const k of [-.55, 0, .55]) { g.beginPath(); g.moveTo(x + rx * k, base); g.quadraticCurveTo(x + rx * k * .8, base - ry * .8, x, base - ry * .97); g.strokeStyle = "#0000001c"; g.lineWidth = .6; g.stroke(); }
+    line(g, "#ffd36b", .8, [x, base - ry * .97], [x, base - ry - 5]); oval(g, x, base - ry - 5.5, 1, 1, "#ffd36b");
+  }
+  const cone = (g, x, base, w, h, [lit, mid, dark], ink) => path(g, [[x - w / 2, base], [x, base - h], [x + w / 2, base]], lin(g, x - w / 2, 0, x + w / 2, 0, dark, mid, lit), ink, .7);
+  const arch = (g, x, y, w, h, fill) => { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.closePath(); paint(g, fill); };
+  function minaret(g, x, base, h, stone, cap, ink) {
+    path(g, [[x - 2.2, base], [x - 1.5, base - h], [x + 1.5, base - h], [x + 2.2, base]], lin(g, x - 2, 0, x + 2, 0, stone[2], stone[0]), ink, .6);
+    for (const f of [.6, .82]) { path(g, [[x - 1.8, base - h * f + 4], [x - 4, base - h * f], [x + 4, base - h * f], [x + 1.8, base - h * f + 4]], stone[1], ink, .5); box(g, x - 3.8, base - h * f - 2, 7.6, 2, .5, stone[0], ink, .4); }
+    cone(g, x, base - h, 5, 14, cap, ink); line(g, "#ffd36b", .7, [x, base - h - 14], [x, base - h - 18]);
+  }
+  function mosque(g, x, base, k, mins, stone, lead, ink, glass) {
+    mins.filter(m => m[1] >= 56).forEach(([dx, h]) => minaret(g, x + dx * k, base, h * k, stone, lead, ink));
+    wall(g, x - 36 * k, base - 20 * k, 72 * k, 20 * k, stone, ink);
+    wall(g, x - 27 * k, base - 29 * k, 54 * k, 9 * k, stone, ink);
+    for (const d of [-25, 25]) dome(g, x + d * k, base - 20 * k, 10 * k, 11 * k, lead, ink);
+    for (const d of [-15, 15]) dome(g, x + d * k, base - 29 * k, 9 * k, 9 * k, lead, ink);
+    wall(g, x - 18 * k, base - 36 * k, 36 * k, 7 * k, stone, ink);
+    dome(g, x, base - 36 * k, 19 * k, 18 * k, lead, ink);
+    for (let i = -32; i <= 28; i += 8.5) arch(g, x + i * k, base - 15 * k, 4 * k, 9 * k, glass);
+    for (let i = -15; i <= 12; i += 6.5) arch(g, x + i * k, base - 35 * k, 3 * k, 5 * k, glass);
+    mins.filter(m => m[1] < 56).forEach(([dx, h]) => minaret(g, x + dx * k, base, h * k, stone, lead, ink));
+  }
+  // Karo: genişliği P; taşan parçalar diğer kenardan devam eder. haze = alta doğru yoğunlaşan pus.
+  function layer(P, draw, haze) {
     const c = make(P, H), g = c.getContext("2d");
-    for (const off of [-P, 0, P]) { g.save(); g.translate(off, 0); paint(pen(g), rng(7919)); g.restore(); }
-    if (haze) { g.globalCompositeOperation = "source-atop"; g.globalAlpha = haze; g.fillStyle = hazeColor; g.fillRect(0, 0, P, H); }
+    for (const off of [-P, 0, P]) { g.save(); g.translate(off, 0); draw(g, rng(7919)); g.restore(); }
+    if (haze) {
+      g.globalCompositeOperation = "source-atop";
+      g.fillStyle = lin(g, 0, 60, 0, 175, `rgba(255,196,140,${haze[0]})`, `rgba(255,214,150,${haze[1]})`); g.fillRect(0, 0, P, H);
+    }
     return c;
   }
-  function minaret(p, x, base, h, stone, cap) {
-    p.R(stone, x - 1, base - h, 3, h);
-    for (const f of [.62, .82]) p.R(stone, x - 3, base - h * f, 7, 2);
-    p.tri(cap, x, base - h, 5, 12); p.R("#f2d477", x, base - h - 14, 1, 3);
-  }
-  function mosque(p, x, base, s, minarets, stone, shade, lead) {
-    p.R(stone, x - 34 * s, base - 20 * s, 68 * s, 20 * s);
-    p.R(shade, x - 26 * s, base - 28 * s, 52 * s, 9 * s);
-    for (const d of [-23, 23]) p.dome(lead, x + d * s, base - 27 * s, 11 * s, 9 * s);
-    p.dome(lead, x, base - 29 * s, 20 * s, 18 * s);
-    p.R("#f2d477", x, base - 52 * s, 1, 6 * s);
-    for (let i = -28; i <= 28; i += 8) p.R(shade, x + i * s, base - 14 * s, 2, 7 * s);
-    minarets.forEach(([dx, h]) => minaret(p, x + dx * s, base, h * s, stone, lead));
-  }
+  // --- katmanlar ---
   function sky() {
-    const c = make(8, H), g = c.getContext("2d"), grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#1667c9"); grad.addColorStop(.45, "#5fb2ee"); grad.addColorStop(.72, "#d5efff");
-    g.fillStyle = grad; g.fillRect(0, 0, 8, H); return c;
+    const c = make(8, H), g = c.getContext("2d");
+    g.fillStyle = lin(g, 0, 0, 0, H, "#5d7f94", "#a79d92", "#f2b183", "#ffd682", "#fff0ae", "#ffc879"); g.fillRect(0, 0, 8, H); return c;
   }
-  const clouds = () => layer(620, (p, r) => {
-    for (let k = 0; k < 8; k++) {
-      const x = k * 78 + r() * 40, y = 18 + r() * 48;
-      for (let i = 0; i < 7; i++) p.disc("#eef7ff", x + i * 7, y - (i % 3) * 3, 5 + Math.floor(r() * 6));
-      p.R("#c4def5", x - 4, y + 5, 52, 3);
-    }
-  });
-  const hill = (p, color, base, amp, P, phase) => {
-    for (let x = 0; x < P; x += 2) p.R(color, x, base - amp * (Math.sin(x / P * Math.PI * 4 + phase) + Math.sin(x / P * Math.PI * 10) * .4), 2, H);
-  };
-  // Uzak: Anadolu yakası, Büyük Çamlıca Camii ve Çamlıca Kulesi
-  const far = () => layer(760, (p, r) => {
-    mosque(p, 200, 108, 1, [[-44, 62], [44, 62], [-34, 48], [34, 48]], "#e7e4dc", "#b9bcc0", "#6f8298");
-    p.R("#dfe6ec", 548, 30, 4, 90); p.dome("#dfe6ec", 550, 66, 9, 14); p.R("#5c7590", 542, 61, 17, 5);
-    p.R("#d9534a", 549, 12, 2, 20);
-    hill(p, "#4d7f78", 116, 9, 760, 1);
-    for (let i = 0; i < 90; i++) p.R(r() > .5 ? "#e8e1d0" : "#c97c5d", r() * 760, 114 + r() * 14, 4, 3);
-  }, .42);
-  // Tarihi Yarımada: Süleymaniye, Ayasofya, Sultanahmet, Topkapı
-  const oldCity = () => layer(980, (p, r) => {
-    mosque(p, 130, 135, 1.05, [[-42, 66], [42, 66], [-30, 52], [30, 52]], "#d9cdb4", "#a99c87", "#566b7d");
-    // Ayasofya: pembe gövde, payandalar
-    p.R("#c9836a", 340, 108, 92, 28); p.R("#b36d58", 330, 118, 14, 18); p.R("#b36d58", 428, 118, 14, 18);
-    p.R("#d7967a", 358, 96, 56, 14); p.dome("#7b8c99", 386, 96, 28, 19); p.R("#f2d477", 386, 70, 1, 8);
-    p.dome("#7b8c99", 350, 108, 14, 9); p.dome("#7b8c99", 422, 108, 14, 9);
-    for (let x = 346; x < 428; x += 8) p.R("#6d4038", x, 120, 3, 8);
-    for (const x of [318, 454]) minaret(p, x, 136, 68, "#e3d6bd", "#566b7d");
-    mosque(p, 620, 135, 1.1, [[-52, 68], [52, 68], [-41, 56], [41, 56], [-68, 46], [68, 46]], "#cfd2d6", "#9ea6b0", "#4d6a86");
-    // Topkapı: Adalet Kulesi ve Babüsselam
-    p.R("#ddd0b6", 790, 116, 90, 20); p.R("#e8ddc6", 826, 80, 14, 40); p.tri("#4f6273", 833, 80, 18, 24);
-    for (const x of [795, 870]) { p.R("#ddd0b6", x, 104, 10, 16); p.tri("#4f6273", x + 5, 104, 14, 15); }
-    hill(p, "#3f7560", 140, 6, 980, 2.5);
-    for (let i = 0; i < 70; i++) { const x = r() * 980, y = 138 + r() * 16; p.tri("#2e5c48", x, y, 6, 8 + r() * 8); }
-  }, .24);
-  // Boğaz: 15 Temmuz Şehitler Köprüsü, Kız Kulesi, vapur
-  const bosphorus = () => layer(900, (p, r) => {
-    p.R("#2a84bd", 0, 146, 900, H);
-    for (let i = 0; i < 330; i++) p.R(r() > .6 ? "#a6ddf2" : "#1d6a9f", r() * 900, 148 + r() * 42, 3 + r() * 10, 1);
-    const top = 70, deck = 132;
-    for (const x of [90, 330]) { p.R("#d8dde2", x - 4, top, 3, 90); p.R("#d8dde2", x + 3, top, 3, 90); for (const y of [top + 4, top + 34]) p.R("#d8dde2", x - 4, y, 10, 3); }
-    p.R("#c9ced4", 20, deck, 380, 4); p.R("#7d8a96", 20, deck + 4, 380, 1);
-    for (let x = 20; x <= 400; x += 2) {
-      const y = x < 90 ? deck - (x - 20) / 70 * (deck - top) : x > 330 ? top + (x - 330) / 70 * (deck - top) : deck - 4 - (deck - 4 - top) * ((x - 210) / 120) ** 2;
-      p.R("#eef1f4", x, y, 2, 1); if (x % 10 === 0) p.R("#c9ced4", x, y, 1, deck - y);
-    }
-    // Kız Kulesi
-    p.dome("#8b8778", 560, 172, 30, 6); p.R("#efe6d2", 540, 154, 40, 13); p.R("#b5523f", 538, 151, 44, 3);
-    p.R("#efe6d2", 553, 128, 16, 26); p.R("#c9bfa8", 551, 136, 20, 3); p.dome("#5d6f7e", 561, 128, 9, 9);
-    p.R("#5d6f7e", 561, 108, 1, 12); p.R("#d62f2f", 562, 108, 8, 5);
-    for (const x of [547, 559, 571]) p.R("#4a3b36", x, 158, 3, 5);
-    // Şehir hatları vapuru
-    p.R("#20262d", 720, 170, 74, 7); p.R("#a5342c", 724, 177, 66, 2); p.R("#f4f1e8", 728, 160, 56, 10);
-    p.R("#f4f1e8", 738, 152, 36, 8); p.R("#e8a73a", 752, 141, 9, 11); p.R("#20262d", 752, 141, 9, 3);
-    for (let x = 732; x < 780; x += 7) p.R("#35536b", x, 163, 3, 4);
-  }, .1);
-  // Yakın kıyı: Galata Kulesi, Ortaköy Camii, Dolmabahçe Saat Kulesi, evler
-  const shore = () => layer(1100, (p, r) => {
-    const house = x => {
-      const w = 20 + r() * 14, h = 22 + r() * 24, col = ["#e9a15b", "#d9675a", "#efd9a3", "#7fb2a6", "#c98db0"][Math.floor(r() * 5)];
-      p.R(col, x, 180 - h, w, h); p.tri("#a8482f", x + w / 2, 180 - h, w + 4, 9);
-      for (let y = 185 - h; y < 172; y += 10) for (let i = 3; i < w - 4; i += 8) p.R(r() > .7 ? "#ffe08a" : "#33465e", x + i, y, 4, 5);
+  // Kıvrımlı, boyama bulutlar
+  const clouds = () => layer(700, (g, r) => {
+    const curl = (x, y, R, dir) => {
+      for (let i = 0; i < 46; i++) { const t = i / 45, a = dir * t * 9, d = R * (1 - t * .8); oval(g, x + Math.cos(a) * d, y + Math.sin(a) * d * .7, R * .36 * (1 - t * .65), R * .28 * (1 - t * .65), "#ffd9c4"); }
+      g.beginPath(); for (let i = 0; i < 50; i++) { const t = i / 49, a = dir * t * 9, d = R * (.95 - t * .8); g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * .7 - 1); }
+      g.strokeStyle = "#fff0df"; g.lineWidth = 2.2; g.stroke();
     };
-    for (let x = 0; x < 150; x += 26) house(x);
-    // Galata Kulesi
-    p.R("#cbb89a", 189, 86, 34, 96); p.R("#a8957a", 213, 86, 10, 96);
-    p.R("#8f7c63", 185, 98, 42, 3); p.R("#e4d5b8", 186, 84, 40, 4);
-    p.R("#cbb89a", 192, 68, 28, 16); for (let x = 195; x < 218; x += 6) p.R("#3b3344", x, 72, 3, 9);
-    p.tri("#4a5568", 206, 68, 34, 36); p.R("#f2d477", 206, 24, 1, 10);
-    for (let y = 108; y < 170; y += 17) { p.R("#54463c", 196, y, 3, 7); p.R("#54463c", 208, y + 6, 3, 7); }
-    for (let x = 228; x < 390; x += 27) house(x);
-    // Ortaköy Camii
-    p.R("#e9dfca", 450, 140, 52, 40); p.R("#cdbfa4", 446, 138, 60, 4); p.dome("#8fa0ae", 476, 137, 18, 15);
-    p.R("#f2d477", 476, 115, 1, 7);
-    for (let x = 455; x < 498; x += 10) { p.R("#5a6478", x, 152, 5, 16); p.dome("#5a6478", x + 2, 152, 2, 3); }
-    for (const x of [438, 514]) minaret(p, x, 180, 78, "#efe7d4", "#6b7d8c");
-    for (let x = 540; x < 700; x += 28) house(x);
-    // Dolmabahçe Saat Kulesi
-    [[730, 34, 40], [736, 22, 30], [739, 16, 24]].reduce((y, [x, w, h]) => {
-      p.R("#eee3cc", x, y - h, w, h); p.R("#bfae8d", x - 2, y - h, w + 4, 3); return y - h; }, 180);
-    p.disc("#fbf7ea", 747, 120, 5); p.R("#222", 747, 116, 1, 5); p.R("#222", 747, 120, 4, 1); p.dome("#8b7a5e", 747, 86, 8, 8);
-    for (let x = 1045; x < 1090; x += 27) house(x); // arada açık deniz: Kız Kulesi ve vapur görünür
-  });
-  // Ağaçlar ve çalılar: erguvan, çınar, servi (parça parça üretilir)
-  function trees(i) {
-    const c = make(200, H), p = pen(c.getContext("2d")), r = rng(100 + i * 2654435761 >>> 0);
-    for (let k = 0; k < 3; k++) {
-      const x = 30 + k * 62 + r() * 20, type = Math.floor(r() * 3);
-      if (type === 2) { p.R("#5b3a24", x, 170, 2, 14); for (let y = 0; y < 44; y += 2) { const w = Math.sin((y + 4) / 50 * Math.PI) * 7; p.R(y % 4 ? "#1f6b3c" : "#2a8148", x + 1 - w, 130 + y, w * 2, 2); } continue; }
-      const col = type ? ["#1f6f34", "#35a03e", "#86d94a"] : ["#8e2f73", "#c9489a", "#f28cc8"];
-      p.R("#5b3a24", x - 2, 165, 5, 20);
-      for (let n = 0; n < 9; n++) { const dx = (r() - .5) * 34, dy = (r() - .5) * 20; p.disc(col[0], x + dx, 162 + dy, 9); p.disc(col[1], x + dx - 1, 159 + dy, 7); p.disc(col[2], x + dx - 3, 156 + dy, 2); }
-    }
-    return c;
-  }
-  // Zemin: rıhtım korkuluğu ve derinliğe göre büyüyen arnavut kaldırımı
-  const ground = () => layer(192, (p, r) => {
-    for (let x = 0; x < 192; x += 24) { p.R("#1e2b3a", x, 150, 3, 15); p.disc("#1e2b3a", x + 1, 149, 2); }
-    p.R("#1e2b3a", 0, 153, 192, 2); p.R("#1e2b3a", 0, 159, 192, 1);
-    p.R("#d8c9a8", 0, 164, 192, 4); p.R("#4a4650", 0, 168, 192, 48);
-    let y = 169;
-    [[4, 8], [5, 12], [6, 12], [7, 16], [9, 16], [11, 24]].forEach(([h, w], j) => {
-      for (let x = -(j % 2) * w / 2; x < 192; x += w) {
-        p.R(["#8d8790", "#9d949a", "#7b7682"][Math.floor(r() * 3)], x + 1, y, w - 2, h); p.R("#bdb4b8", x + 2, y, w - 6, 1);
-      }
-      y += h + 1;
-    });
-    for (let i = 0; i < 16; i++) { const x = r() * 192; p.R("#3f9a3c", x, 163, 1, 3); p.R("#5cc24a", x + 2, 164, 1, 2); }
-  });
-  // Ön plan: çınar gövdesi, sokak lambası, sarkan sarmaşık
-  function front(i) {
-    const c = make(260, H), p = pen(c.getContext("2d")), r = rng(31 + i * 2246822519 >>> 0);
+    g.globalAlpha = .88;
     for (let k = 0; k < 6; k++) {
-      let x = r() * 250 + 5; const len = 8 + r() * 26;
-      for (let y = 0; y < len; y += 4) { x += r() > .5 ? 1 : -1; p.R("#123d25", x, y, 1, 5); p.disc(r() > .5 ? "#1d5c30" : "#2b7a37", x + (y % 8 ? 2 : -2), y + 2, 2); }
+      const x = k * 117 + r() * 40, y = 24 + r() * 34, R = 13 + r() * 12, dir = k % 2 ? 1 : -1;
+      for (let i = 0; i < 16; i++) oval(g, x - dir * i * 4.5, y + R * .55 + Math.sin(i / 2.3) * 3, 11 * (1 - i / 19), 6 * (1 - i / 19), "#ffd1bb");
+      curl(x, y, R, dir);
     }
-    const x = 60 + r() * 100;
-    if (((i % 2) + 2) % 2) { // lamba
-      p.R("#141c28", x, 80, 4, 136); p.R("#141c28", x - 3, 200, 10, 16); p.R("#141c28", x - 7, 76, 18, 4);
-      p.R("#ffd97a", x - 4, 64, 12, 12); p.tri("#141c28", x + 2, 64, 18, 8);
-    } else { // çınar
-      p.R("#4a3020", x, 0, 24, 216); p.R("#2e1d14", x + 17, 0, 7, 216);
-      for (let n = 0; n < 45; n++) p.R(r() > .5 ? "#6b4a2e" : "#2e1d14", x + r() * 20, r() * 210, 2, 6 + r() * 10);
-      for (let n = 0; n < 8; n++) p.disc("#1d5c30", x + r() * 40 - 8, r() * 18, 10);
+    for (let i = 0; i < 16; i++) oval(g, r() * 700, 88 + r() * 24, 18 + r() * 34, 1.5 + r() * 2.5, "#ffe6c8");
+  });
+  const PALE = ["#f7e2c6", "#dcc0b0", "#b39aa0"], LEAD = ["#c5c3c9", "#8d8fa3", "#676a86"], INK = "#7a566899";
+  const hill = (g, P, base, amp, phase, top, bot) => {
+    g.beginPath(); g.moveTo(-2, H);
+    for (let x = -2; x <= P + 2; x += 4) g.lineTo(x, base - amp * (Math.sin(x / P * TAU * 2 + phase) + Math.sin(x / P * TAU * 5) * .4));
+    g.lineTo(P + 2, H); g.closePath(); paint(g, lin(g, 0, base - amp, 0, base + 40, top, bot));
+  };
+  const scrub = (g, r, n, P, y, spread, cols) => { for (let i = 0; i < n; i++) { const x = r() * P, s = 2 + r() * 4; oval(g, x, y + r() * spread, s * 1.3, s, cols[0]); oval(g, x + 1, y + r() * spread - 1, s * .8, s * .6, cols[1]); } };
+  const far = () => layer(760, (g, r) => {
+    mosque(g, 200, 112, 1, [[-48, 66], [48, 66], [-37, 52], [37, 52]], PALE, LEAD, INK, "#8d7389");
+    path(g, [[545, 122], [548, 34], [553, 34], [556, 122]], lin(g, 545, 0, 556, 0, "#b79aa0", "#f7e2c6"), INK, .6);
+    oval(g, 550.5, 60, 11, 6, lin(g, 540, 0, 562, 0, "#8d8fa3", "#e8d5cc"), INK); box(g, 543, 66, 15, 4, 2, "#b9a0a4", INK);
+    line(g, "#c9685c", 1.6, [550.5, 34], [550.5, 8]);
+    hill(g, 760, 118, 11, 1, "#b98a82", "#d9a07c");
+    scrub(g, r, 150, 760, 114, 16, ["#a37b7c", "#bf938a"]);
+    for (let i = 0; i < 60; i++) { const x = r() * 760, y = 118 + r() * 14; box(g, x, y, 5, 4, .5, "#f3d6b8"); cone(g, x + 2.5, y, 6, 3, ["#d8805f", "#c56e56", "#a85a50"]); }
+  }, [.18, .5]);
+  const oldCity = () => layer(980, (g, r) => {
+    const ink = "#6b3f4a";
+    mosque(g, 130, 138, 1.05, [[-46, 70], [46, 70], [-33, 56], [33, 56]], ["#f3dcb8", "#cfa98f", "#9c7476"], ["#b9bac4", "#7b7e98", "#545778"], ink, "#6d4558");
+    // Ayasofya
+    const rose = ["#eaa083", "#c9745f", "#93505a"], lead = ["#bdb9be", "#83819a", "#57567a"];
+    for (const x of [322, 452]) minaret(g, x, 138, 72, ["#f0d5b0", "#c99f86", "#96676c"], lead, ink);
+    for (const d of [-1, 1]) path(g, [[386 + d * 66, 138], [386 + d * 52, 102], [386 + d * 40, 102], [386 + d * 40, 138]], rose[1], ink, .7);
+    wall(g, 338, 112, 96, 26, rose, ink); wall(g, 352, 100, 68, 13, rose, ink);
+    for (const x of [352, 420]) dome(g, x, 112, 17, 13, lead, ink);
+    wall(g, 358, 92, 56, 9, rose, ink); dome(g, 386, 92, 31, 24, lead, ink);
+    for (let x = 361; x < 410; x += 6) arch(g, x, 93, 3, 6, "#5d3346");
+    for (let x = 344; x < 428; x += 9) arch(g, x, 118, 4.5, 11, "#6b3b4b");
+    // Sultanahmet
+    mosque(g, 620, 138, 1.12, [[-55, 70], [55, 70], [-43, 58], [43, 58], [-72, 48], [72, 48]], ["#f1e0c6", "#c6ae9f", "#927a85"], ["#aebbc6", "#6d8098", "#485876"], ink, "#57445e");
+    // Topkapı
+    const sand = ["#f6dfb4", "#d3ae8c", "#a07a74"], roof = ["#8e9ab0", "#5f6888", "#454b6c"];
+    wall(g, 786, 116, 100, 22, sand, ink); wall(g, 827, 82, 15, 36, sand, ink); box(g, 824, 92, 21, 4, 1, sand[1], ink); cone(g, 834.5, 82, 19, 26, roof, ink);
+    for (const x of [792, 868]) { wall(g, x, 103, 12, 18, sand, ink); cone(g, x + 6, 103, 15, 16, roof, ink); }
+    for (let x = 794; x < 880; x += 10) arch(g, x, 122, 4, 10, "#74505a");
+    hill(g, 980, 141, 7, 2.5, "#8f6a50", "#b9774f");
+    scrub(g, r, 190, 980, 137, 14, ["#6f6445", "#948049"]);
+    for (let i = 0; i < 46; i++) { const x = r() * 980, y = 138 + r() * 16; path(g, [[x - 3, y], [x - 1.5, y - 10], [x, y - 14], [x + 1.5, y - 10], [x + 3, y]], lin(g, x - 3, 0, x + 3, 0, "#4f4a38", "#8b7a45")); }
+  }, [.08, .34]);
+  const bosphorus = () => layer(900, (g, r) => {
+    g.fillStyle = lin(g, 0, 144, 0, H, "#e9a97c", "#6f9a98", "#2d5f73"); g.fillRect(-1, 144, 902, H);
+    for (let i = 0; i < 420; i++) { const x = r() * 900, y = 146 + r() * 48, w = 2 + r() * 12; line(g, r() > .55 ? "#ffe3a8aa" : "#24536888", .5 + (y - 146) / 70, [x, y], [x + w, y]); }
+    const top = 66, deck = 132, red = ["#e8c0a8", "#b98e8c", "#86687a"];
+    for (const x of [90, 330]) { for (const d of [-4, 3]) wall(g, x + d, top, 2.6, 92, red); for (const y of [top + 4, top + 32, top + 60]) box(g, x - 4, y, 9.6, 2.4, 1, red[1]); }
+    box(g, 14, deck, 392, 3.6, 1.5, lin(g, 0, deck, 0, deck + 4, "#f0cbb0", "#8a6677"));
+    const cy = x => x < 90 ? deck - ((x - 14) / 76) ** 1.3 * (deck - top) : x > 330 ? deck - ((406 - x) / 76) ** 1.3 * (deck - top) : deck - 5 - (deck - 5 - top) * ((x - 210) / 120) ** 2;
+    g.beginPath(); for (let x = 14; x <= 406; x += 2) g.lineTo(x, cy(x)); g.strokeStyle = "#8a6273"; g.lineWidth = 1.3; g.stroke();
+    for (let x = 20; x < 406; x += 8) line(g, "#8a627388", .45, [x, cy(x)], [x, deck]);
+    // Kız Kulesi
+    const ink = "#5b3443", stone = ["#ffe9c4", "#dcb99a", "#a57f7c"];
+    oval(g, 562, 176, 36, 6, lin(g, 526, 0, 598, 0, "#5a4446", "#a57a5e"), ink);
+    wall(g, 538, 156, 46, 17, stone, ink); cone(g, 561, 156, 52, 7, ["#e07a55", "#b9533f", "#86394a"], ink);
+    wall(g, 552, 128, 18, 27, stone, ink); box(g, 549, 136, 24, 3.4, 1, stone[1], ink); box(g, 554, 122, 14, 7, 1, stone[0], ink);
+    dome(g, 561, 122, 9, 9, ["#b9bac4", "#77798f", "#4d4e6c"], ink); line(g, ink, .8, [561, 108], [561, 96]);
+    path(g, [[561, 96], [572, 98], [561, 102]], "#d6403a");
+    for (const x of [544, 554, 564, 574]) arch(g, x, 161, 3.6, 8, "#5d3346"); for (const x of [555, 563]) arch(g, x, 142, 3.4, 8, "#5d3346");
+    for (let i = 0; i < 16; i++) line(g, "#ffd9a0aa", .8, [545 + r() * 30, 183 + i], [556 + r() * 26, 183 + i]);
+    // vapur
+    path(g, [[712, 168], [800, 168], [790, 180], [722, 180]], lin(g, 0, 168, 0, 180, "#3d3a4c", "#211f30"), ink);
+    line(g, "#c9483c", 2, [718, 175], [794, 175]); box(g, 726, 157, 60, 11, 2, lin(g, 726, 0, 786, 0, "#c9b7ae", "#fff4dc"), ink);
+    box(g, 736, 148, 40, 9, 2, lin(g, 736, 0, 776, 0, "#c9b7ae", "#fff4dc"), ink); box(g, 752, 135, 10, 14, 1.5, "#e8953a", ink); box(g, 752, 135, 10, 4, 1, "#2a2434");
+    for (let x = 731; x < 780; x += 8) box(g, x, 160, 4, 4.5, 1, "#4d5a78"); for (let x = 741; x < 772; x += 8) box(g, x, 150, 4, 4, 1, "#4d5a78");
+    for (let i = 0; i < 7; i++) oval(g, 757 - i * 9, 129 - i * 3.5, 4 + i * 1.3, 3 + i, `rgba(255,232,210,${.6 - i * .075})`);
+  }, [0, .12]);
+  function sign(g, x, base, title, sub) {
+    for (const d of [-19, 19]) wall(g, x + d - 2, base - 36, 4, 36, ["#a8713f", "#7b4a2e", "#4e2c22"], "#3a1f1c");
+    path(g, [[x - 30, base - 52], [x - 12, base - 54], [x, base - 60], [x + 12, base - 54], [x + 30, base - 52], [x + 28, base - 30], [x - 29, base - 28]], lin(g, x - 30, 0, x + 30, 0, "#e5c496", "#fff1cd"), "#4e2c22", 1.4);
+    g.textAlign = "center"; g.fillStyle = "#b3402b"; g.font = "bold 10px serif"; g.fillText(title, x, base - 41);
+    g.fillStyle = "#56662e"; g.font = "bold 7px serif"; g.fillText(sub, x, base - 32);
+  }
+  const shore = () => layer(1100, (g, r) => {
+    const ink = "#4c2632";
+    const COL = [["#ffc16a", "#dd8c47", "#9d5539"], ["#f59170", "#c95f50", "#893b49"], ["#ffe6b0", "#dcb47c", "#a27762"], ["#b9d2b0", "#7fa593", "#55727a"], ["#eab0ac", "#bd7f8d", "#85566f"]];
+    const house = x => {
+      const w = 21 + r() * 12, h = 25 + r() * 24, y = 180 - h, col = COL[Math.floor(r() * 5)], tile = ["#e9764a", "#bd4a36", "#83303a"];
+      if (r() > .5) wall(g, x + w * .6, y - 12, 5, 10, col, ink);
+      wall(g, x, y, w, h + 6, col, ink);
+      path(g, [[x - 3, y + 1], [x + w * .2, y - 9], [x + w * .8, y - 9], [x + w + 3, y + 1]], lin(g, x, 0, x + w, 0, tile[2], tile[1], tile[0]), ink, .8);
+      for (let ry = y - 6; ry < y; ry += 3) line(g, "#ffffff2a", .5, [x + w * .12, ry], [x + w * .88, ry]);
+      for (let wy = y + 5; wy < 166; wy += 12) for (let i = 3.5; i < w - 6; i += 9) {
+        const lit = r() > .65; arch(g, x + i - .8, wy - .8, 6.6, 9, "#fff0cf"); arch(g, x + i, wy, 5, 7.6, lit ? lin(g, 0, wy, 0, wy + 8, "#fff3a8", "#ff9f43") : "#54405e");
+        box(g, x + i - 1.4, wy + 7.8, 7.8, 1.4, .5, col[2]);
+      }
+    };
+    for (let x = 0; x < 150; x += 27) house(x);
+    // Galata Kulesi
+    const stone = ["#ffd9a0", "#cf9e78", "#8d6265"];
+    wall(g, 188, 84, 38, 102, stone, ink);
+    for (let i = 0; i < 90; i++) box(g, 190 + r() * 30, 88 + r() * 92, 4 + r() * 4, 2, .5, r() > .5 ? "#00000014" : "#fff2d028");
+    box(g, 184, 98, 46, 4, 1.5, stone[1], ink); box(g, 182, 82, 50, 5, 1.5, stone[0], ink); wall(g, 192, 66, 30, 16, stone, ink);
+    for (let x = 195; x < 218; x += 6.5) arch(g, x, 69, 4, 12, "#4a2b40");
+    box(g, 190, 63, 34, 4, 1, stone[1], ink); cone(g, 207, 63, 34, 40, ["#8692a8", "#535a7c", "#353456"], ink); line(g, "#ffd36b", 1, [207, 23], [207, 13]);
+    for (let y = 108; y < 170; y += 17) { arch(g, 197, y, 4, 9, "#57323f"); arch(g, 210, y + 6, 4, 9, "#57323f"); }
+    arch(g, 201, 164, 12, 22, "#4a2835");
+    for (let x = 232; x < 390; x += 28) house(x);
+    // Ortaköy Camii
+    const cream = ["#fff0cc", "#e0bf9b", "#a8807a"], lead = ["#b9c2cc", "#75859c", "#4a5476"];
+    for (const x of [436, 516]) minaret(g, x, 180, 86, cream, lead, ink);
+    wall(g, 449, 138, 54, 44, cream, ink); box(g, 445, 134, 62, 6, 2, cream[1], ink); wall(g, 460, 126, 32, 9, cream, ink); dome(g, 476, 126, 19, 18, lead, ink);
+    for (let x = 454; x < 498; x += 11) arch(g, x, 146, 7, 24, lin(g, 0, 146, 0, 170, "#ffd98a", "#8a4a58"));
+    for (let x = 540; x < 690; x += 29) house(x);
+    // Saat kulesi
+    [[729, 36, 42], [735, 24, 32], [739, 16, 24]].reduce((y, [x, w, h]) => { wall(g, x, y - h, w, h, cream, ink); box(g, x - 3, y - h - 1, w + 6, 4, 1.5, cream[1], ink); return y - h; }, 180);
+    dome(g, 747, 81, 9, 10, ["#d0a878", "#9a7458", "#664a4c"], ink); oval(g, 747, 118, 6.5, 6.5, "#fff9e6", ink, 1); line(g, ink, .9, [747, 113], [747, 118], [751, 119]);
+    arch(g, 741, 156, 12, 24, "#5d3346");
+    for (let x = 1045; x < 1085; x += 27) house(x);
+  });
+  function canopy(g, r, x, y, R, [dark, mid, light]) {
+    const puffs = Array.from({ length: 11 }, () => [x + (r() - .5) * R * 2, y + (r() - .5) * R, R * (.42 + r() * .3)]).sort((a, b) => a[1] - b[1]);
+    for (const [px, py, pr] of puffs) oval(g, px, py, pr + 1.1, pr + 1.1, "#3a2130");
+    for (const [px, py, pr] of puffs) {
+      oval(g, px, py, pr, pr, rad(g, px + pr * .5, py - pr * .5, pr * 1.8, light, mid, dark));
+      for (let i = 0; i < 9; i++) { const a = r() * TAU, d = r() * pr * .85; oval(g, px + Math.cos(a) * d, py + Math.sin(a) * d, 1.5, .9, i % 3 ? light : dark); }
+    }
+  }
+  const trunk = (g, x, base, h, w) => path(g, [[x - w, base], [x - w * .45, base - h], [x + w * .45, base - h], [x + w * .8, base]], lin(g, x - w, 0, x + w, 0, "#492631", "#7b4630", "#c57a42"), "#3a2130", .8);
+  function trees(i) {
+    const c = make(200, H), g = c.getContext("2d"), r = rng(100 + i * 2654435761 >>> 0);
+    for (let k = 0; k < 3; k++) {
+      const x = 30 + k * 62 + r() * 18, type = Math.floor(r() * 3);
+      if (type === 2) {
+        trunk(g, x, 186, 18, 3);
+        g.beginPath(); g.moveTo(x, 118); g.bezierCurveTo(x + 13, 138, x + 11, 172, x, 176); g.bezierCurveTo(x - 11, 172, x - 13, 138, x, 118);
+        paint(g, lin(g, x - 10, 0, x + 10, 0, "#2f3b35", "#56693a", "#a89a48"), "#3a2130", 1);
+        for (let n = 0; n < 34; n++) { const y = 130 + r() * 42, dx = (r() - .5) * 13; line(g, n % 2 ? "#c2ad5166" : "#1d2a2c66", 1, [x + dx, y], [x + dx + 1, y - 4]); }
+        continue;
+      }
+      trunk(g, x, 188, 30, 4.5);
+      canopy(g, r, x, 155 + r() * 5, 15, type ? ["#3f4a30", "#7c8a32", "#e3c94f"] : ["#7a2a57", "#c74c78", "#ffab8c"]);
+    }
+    if (((i % 4) + 4) % 4 === 1) sign(g, 100, 188, "EMİNÖNÜ", "vapur iskelesi ➜");
+    return c;
+  }
+  const ground = () => layer(384, (g, r) => {
+    for (let x = 0; x < 384; x += 24) { wall(g, x, 148, 3.4, 18, ["#8a5a48", "#54323a", "#331e2e"], "#2a1726"); oval(g, x + 1.7, 147, 3, 3, rad(g, x + 3, 146, 4, "#c98a58", "#3a2130")); }
+    line(g, "#402533", 2.6, [-2, 153], [386, 153]); line(g, "#ffb8708c", .8, [-2, 152], [386, 152]); line(g, "#402533", 1.3, [-2, 159.5], [386, 159.5]);
+    box(g, -2, 163.5, 388, 6, 1, lin(g, 0, 163, 0, 170, "#ffe2a6", "#c58a63"), "#6c3b35", .8);
+    g.fillStyle = lin(g, 0, 169, 0, H, "#8f4a37", "#5b2a2c", "#391a26"); g.fillRect(-1, 169.5, 386, 47);
+    let y = 170.5;
+    [[4.5, 12], [5.2, 16], [6.4, 16], [7.4, 24], [8.6, 24], [11, 32]].forEach(([h, w], j) => {
+      for (let x = -(j % 2) * w / 2; x < 384; x += w) {
+        const t = r(), a = ["#d98d5c", "#c67a52", "#e19a63"][Math.floor(t * 3)], b = ["#8f4c42", "#7e4040", "#9b5845"][Math.floor(t * 3)];
+        box(g, x + .9, y + r() * .5, w - 1.8, h - .6, 2.4, lin(g, 0, y, 0, y + h, a, b), "#4a2029", .6);
+        line(g, "#ffd59a77", .7, [x + 3, y + 1.2], [x + w - 4, y + 1.2]);
+      }
+      y += h + .9;
+    });
+    g.fillStyle = lin(g, 0, 185, 0, H, "#0000", "#2a0c1c99"); g.fillRect(-1, 185, 386, 32);
+    for (let i = 0; i < 60; i++) { const x = r() * 384, py = 172 + r() * 42; oval(g, x, py, .8 + r() * 1.4, .6 + r(), "#5a2a2c"); oval(g, x + .3, py - .4, .6, .4, "#f0b274"); }
+    for (let i = 0; i < 18; i++) { const x = r() * 384; for (let k = -2; k <= 2; k++) line(g, k % 2 ? "#8d8a35" : "#c7ad45", .8, [x + k, 164.5], [x + k * 2.2, 158 + Math.abs(k) + r() * 2]); }
+  });
+  function front(i) {
+    const c = make(260, H), g = c.getContext("2d"), r = rng(31 + i * 2246822519 >>> 0);
+    const leaf = (x, y, s, a, col) => { g.save(); g.translate(x, y); g.rotate(a); oval(g, 0, s, s * .55, s, col, "#2a1420", .5); line(g, "#ffd98a66", .4, [0, 1], [0, s * 1.7]); g.restore(); };
+    for (let k = 0; k < 5; k++) {
+      let x = r() * 240 + 10; const len = 10 + r() * 26, pts = [[x, -2]];
+      for (let y = 4; y < len; y += 5) { x += (r() - .5) * 4; pts.push([x, y]); }
+      line(g, "#3c2a22", 1.1, ...pts);
+      for (const [px, py] of pts) leaf(px, py - 2, 3.4, (r() - .5) * 2.4, r() > .5 ? "#4c4a24" : "#77672a");
+    }
+    const x = 70 + r() * 90;
+    if (((i % 2) + 2) % 2) {
+      wall(g, x, 82, 4.5, 134, ["#8a5a55", "#3d2538", "#1f1224"], "#1b0f1e"); wall(g, x - 3.5, 196, 11.5, 20, ["#8a5a55", "#3d2538", "#1f1224"], "#1b0f1e");
+      oval(g, x + 2, 70, 26, 26, rad(g, x + 2, 70, 26, "#fff0a866", "#ffc86000"));
+      path(g, [[x - 4, 64], [x + 8, 64], [x + 6, 80], [x - 2, 80]], lin(g, 0, 64, 0, 80, "#fff8c0", "#ffab45"), "#2a1726", 1.6);
+      cone(g, x + 2, 64, 20, 10, ["#8a5a55", "#3d2538", "#1f1224"], "#1b0f1e"); box(g, x - 4, 79, 12, 3.5, 1, "#2a1726");
+    } else {
+      path(g, [[x - 3, -4], [x + 24, -4], [x + 21, 90], [x + 25, 190], [x + 36, 218], [x - 12, 218], [x + 1, 188], [x + 3, 80]], lin(g, x - 3, 0, x + 27, 0, "#271325", "#4c2830", "#a0603a"), "#1e0e1c", 1.4);
+      for (let n = 0; n < 34; n++) { const bx = x + 3 + r() * 16, by = r() * 205; line(g, r() > .5 ? "#cf8a4a77" : "#1e0e1caa", 1.2, [bx, by], [bx + (r() - .5) * 3, by + 7 + r() * 12]); }
+      for (let n = 0; n < 26; n++) leaf(x - 18 + r() * 56, -8 + r() * 20, 5 + r() * 2, (r() - .5) * 2.6, ["#3b3a22", "#5b5226", "#8a742c"][n % 3]);
     }
     return c;
   }
-  return { H, make, pen, sky, clouds, far, oldCity, bosphorus, shore, trees, ground, front };
+  return { H, TAU, make, rng, lin, rad, paint, path, box, oval, line, sky, clouds, far, oldCity, bosphorus, shore, trees, ground, front,
+    setScale: s => { S = s; }, get scale() { return S; } };
 })();
