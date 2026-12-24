@@ -20,8 +20,11 @@ const layers = [
   photo("trees", .7, .24, 393, 167, 200, 400)];
 const ground = photo("ground", 1, .265, 575, 170, 500, 756);
 const front = photo("front", 1.6, 216 / 448, 0, 0, 0, 448);
+// 3B modelden render edilmiş karakter ve nesneler (art/render_sprites.py)
+const load = name => Object.assign(new Image(), { src: `img/${name}.webp` });
+const hero = load("hero"), simitImg = load("simit"), crateImg = load("crate"), gullImg = load("gull");
 let ready = false;
-Promise.all([sky, ...layers, ground, front].map(l => l.img.decode())).then(() => { ready = true; });
+Promise.all([...[sky, ...layers, ground, front].map(l => l.img), hero, simitImg, crateImg, gullImg].map(i => i.decode())).then(() => { ready = true; });
 
 // Ekran çözünürlüğünde çiz (S25 FE: 2340x1080); oyun koordinatları 216 birim yükseklikte.
 function resize() {
@@ -45,14 +48,32 @@ function setKey(k, v) {
 const fingers = new Map();
 const keyAt = e => document.elementFromPoint(e.clientX, e.clientY)?.dataset?.k;
 function sync() { for (const b of document.querySelectorAll("button")) setKey(b.dataset.k, [...fingers.values()].includes(b.dataset.k)); }
-addEventListener("pointerdown", e => { start(); fingers.set(e.pointerId, keyAt(e)); sync(); });
+// Analog kol: itme miktarı hızı belirler; yatay sağ-sol, dikey derinlik.
+const stick = document.getElementById("stick"), knob = document.getElementById("knob"), axis = { x: 0, y: 0, id: null };
+function steer(e) {
+  const r = stick.getBoundingClientRect(), R = r.width * .34;
+  let dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+  const len = Math.hypot(dx, dy), k = len > R ? R / len : 1;
+  dx *= k; dy *= k; knob.style.transform = `translate(${dx}px,${dy}px)`;
+  const m = Math.hypot(dx, dy) / R, dead = .18, g = m > dead ? (m - dead) / (1 - dead) / m : 0;
+  axis.x = dx / R * g; axis.y = dy / R * g;
+}
+function release() { axis.x = axis.y = 0; axis.id = null; knob.style.transform = ""; stick.classList.remove("on"); }
+stick.addEventListener("pointerdown", e => {
+  if (axis.id !== null) return;
+  axis.id = e.pointerId; stick.setPointerCapture(e.pointerId); stick.classList.add("on"); steer(e);
+});
+stick.addEventListener("pointermove", e => { if (e.pointerId === axis.id) steer(e); });
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) stick.addEventListener(t, e => { if (e.pointerId === axis.id) release(); });
+
+addEventListener("pointerdown", e => { start(); if (e.pointerId === axis.id) return; fingers.set(e.pointerId, keyAt(e)); sync(); });
 addEventListener("pointermove", e => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, keyAt(e)); sync(); } });
 for (const t of ["pointerup", "pointercancel"]) addEventListener(t, e => { fingers.delete(e.pointerId); sync(); });
 addEventListener("contextmenu", e => e.preventDefault());
 const map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", c: "duck", " ": "jump", x: "attack", z: "dash", Shift: "run" };
 addEventListener("keydown", e => { if (map[e.key]) { start(); setKey(map[e.key], true); } });
 addEventListener("keyup", e => { if (map[e.key]) setKey(map[e.key], false); });
-addEventListener("blur", () => { fingers.clear(); for (const k in keys) setKey(k, false); });
+addEventListener("blur", () => { release(); fingers.clear(); for (const k in keys) setKey(k, false); });
 
 let best = +localStorage.getItem("best") || 0, started = false, s;
 function reset() {
@@ -70,8 +91,8 @@ function spawn() {
   while (s.next < s.x + W * 1.5) {
     const n = Math.random();
     const d = BACK + 3 + Math.random() * (FRONT - BACK - 6); // her nesnenin kendi derinliği var
-    s.items.push(n < .62 ? { t: "simit", x: s.next, d, y: Math.random() < .5 ? -10 : -46 }
-      : n < .85 ? { t: "box", x: s.next, d, y: 0 } : { t: "gull", x: s.next, d, y: -29 });
+    s.items.push(n < .62 ? { t: "simit", x: s.next, d, y: Math.random() < .5 ? -10 : -62 }
+      : n < .85 ? { t: "box", x: s.next, d, y: 0 } : { t: "gull", x: s.next, d, y: -41 });
     s.next += 70 + Math.random() * 90;
   }
   s.items = s.items.filter(i => i.x > s.x - W * 2);
@@ -79,21 +100,21 @@ function spawn() {
 
 function update(dt) {
   if (s.over) { s.hurt -= dt; return; }
-  const duck = keys.duck && s.y >= 0, move = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  const depth = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-  if (move) s.face = move;
+  const duck = keys.duck && s.y >= 0, clamp = v => Math.max(-1, Math.min(1, v));
+  const ax = clamp(axis.x + (keys.right ? 1 : 0) - (keys.left ? 1 : 0)), ay = clamp(axis.y + (keys.down ? 1 : 0) - (keys.up ? 1 : 0));
+  if (Math.abs(ax) > .15) s.face = Math.sign(ax);
   s.cool -= dt; s.attack -= dt; s.dash -= dt; s.hurt -= dt;
   if (pressed.attack && s.attack <= -.1) s.attack = .22;
   if (pressed.dash && s.cool <= 0) { s.dash = .2; s.cool = .8; }
   if (pressed.jump && s.y >= 0) s.vy = -265;
   const speed = duck ? 35 : keys.run ? 165 : 95;
-  s.vx = s.dash > 0 ? s.face * 330 : move * speed;
-  s.vd = depth * speed * .6;
+  s.vx = s.dash > 0 ? s.face * 330 : ax * speed;
+  s.vd = ay * speed * .6;
   s.x += s.vx * dt; s.d = Math.max(BACK, Math.min(FRONT, s.d + s.vd * dt));
   s.vy += 700 * dt; s.y = Math.min(0, s.y + s.vy * dt); if (s.y >= 0) s.vy = 0;
-  s.step += Math.hypot(s.vx, s.vd) * dt / 11;
+  s.step += Math.hypot(s.vx, s.vd) * dt; // yürüme animasyonu alınan yola bağlı
   spawn();
-  const top = s.y - (duck ? 20 : 34);
+  const top = s.y - (duck ? 36 : 54);
   for (const i of s.items) {
     if (i.t === "gull") i.x -= 28 * dt;
     const dx = i.x - s.x, near = Math.abs(i.d - s.d) < 8;
@@ -113,7 +134,7 @@ function update(dt) {
   s.items = s.items.filter(i => !i.gone);
   s.cam += (s.x - W * (s.face > 0 ? .38 : .62) - s.cam) * Math.min(1, dt * 4);
   // zoom paralaksı: 1'in altına inmez, yoksa katman kenarları görünür
-  const want = s.dash > 0 || (keys.run && move) ? 1 : duck ? 1.11 : 1.04;
+  const want = s.dash > 0 || (keys.run && Math.abs(ax) > .15) ? 1 : duck ? 1.11 : 1.04;
   s.zoom += (want - s.zoom) * Math.min(1, dt * 5);
 }
 
@@ -128,79 +149,33 @@ function tile(l, scroll) {
     ctx.drawImage(l.img, 0, l.r0, l.img.width, l.r1 - l.r0, x, l.y, P + .3, (l.r1 - l.r0) * l.s);
 }
 
-const { TAU, lin, rad, paint, path, box, oval, line } = Art;
-const INK = "#2b1424";
-// kalın dış çizgili uzuv
-function limb(g, col, w, ...pts) { line(g, INK, w + 1.8, ...pts); line(g, col, w, ...pts); }
+const { lin, rad, oval, box } = Art;
 
-// Özgün karakter: kasketli, turuncu atkılı genç gezgin
 function drawHero(duck) {
-  const g = ctx, moving = Math.hypot(s.vx, s.vd) > 1, air = s.y < 0;
-  const sw = air ? .7 : moving ? Math.sin(s.step) : 0, bob = moving && !air ? Math.abs(Math.cos(s.step)) * 1.5 : 0;
-  const t = performance.now() / 1000;
+  const g = ctx, moving = Math.hypot(s.vx, s.vd) > 4;
+  const f = s.y < 0 ? 9 : duck ? 10 : s.attack > 0 ? 11 : moving ? Math.floor(s.step / 52 * 8) % 8 : 8;
+  const k = .205, fw = 368 * k; // kare 368 px; tabanlar 346. satırda
   g.save(); g.translate(s.x - s.cam, s.d + s.y); g.scale(s.face, 1);
   if (s.hurt > 0 && !(Math.floor(s.hurt * 12) % 2)) g.globalAlpha = .35;
-  if (s.dash > 0) for (let i = 1; i < 4; i++) oval(g, -i * 10, -18, 9, 13, `rgba(255,214,150,${.28 - i * .06})`);
-  const hip = duck ? -8 : -14 - bob, top = hip - (duck ? 10 : 14);
-  const leg = (k, col) => {
-    const fx = sw * k * 8, fy = air ? -4 - k * 2 : -Math.max(0, Math.cos(s.step) * k) * 4 * (moving ? 1 : 0) - 1.5;
-    limb(g, col, 4.2, [k, hip], [fx * .5 + (duck ? 6 : 2.5), (hip + fy) / 2], [fx + k * 2, fy - 1]);
-    box(g, fx + k * 2 - 3, fy - 2.6, 8.4, 4.4, 2, lin(g, 0, fy - 3, 0, fy + 2, "#c4713a", "#6b3326"), INK, .9);
-  };
-  leg(-1, "#2c3a5e");
-  limb(g, "#176b6e", 3.4, [-1, top + 4], [-5 + sw * 3, top + 9], [-4 + sw * 7, top + 13]);
-  leg(1, "#465a86");
-  // atkının uçuşan ucu
-  const wave = Math.sin(t * 9) * (moving ? 3 : 1);
-  path(g, [[-2, top], [-12, top - 1 + wave], [-20, top + 2 - wave], [-18, top + 6], [-11, top + 3 + wave * .5], [-2, top + 4]], lin(g, -20, 0, 0, 0, "#c94a25", "#ff9b34"), INK, .9);
-  box(g, -6.5, top, 13, hip - top + 2, 5, lin(g, -6, 0, 7, 0, "#14525f", "#1f8f8a", "#67c9a4"), INK, 1);
-  line(g, "#f7ecd0", 1.6, [2.5, top + 3], [2, hip - 1]); box(g, -6.5, hip - 2, 13, 2.8, 1, "#e0a63f", INK, .6);
-  box(g, -9.5, top + 3, 5.5, 8, 2.5, lin(g, -9, 0, -4, 0, "#5d3526", "#a8683a"), INK, .9); // sırt çantası
-  // baş
-  const hy = top - 7;
-  oval(g, 1, hy, 8, 8.2, rad(g, 4, hy - 2, 13, "#ffd3a6", "#e8a075", "#b96a58"), INK, 1);
-  path(g, [[-7, hy - 2], [-8, hy + 4], [-4.5, hy + 6], [-3.5, hy + 1]], "#5a2c22", INK, .6);
-  g.beginPath(); g.moveTo(-8, hy - 2); g.bezierCurveTo(-8, hy - 13, 10, hy - 13, 9.5, hy - 3.5); g.closePath();
-  paint(g, lin(g, -8, hy - 10, 9, hy - 4, "#4b2338", "#a8434a", "#e2714d"), INK, 1);
-  box(g, 5, hy - 5, 8.5, 2.6, 1.3, "#7a2e3e", INK, .8);
-  const blink = t % 3.2 < .12;
-  oval(g, 5, hy + .2, 1.9, blink ? .3 : 2.4, "#fff8ea", INK, .5); if (!blink) oval(g, 5.6, hy + .5, 1, 1.4, "#2b1424");
-  oval(g, 9, hy + 2.5, 1.7, 1.4, "#e8966e"); line(g, INK, .7, [4.5, hy + 5], [7, hy + 4.5]);
-  oval(g, -1, hy + 1.5, 1.8, 2.4, "#e8a075", INK, .6);
-  box(g, -5.5, top - 1.5, 13, 4.6, 2.2, lin(g, -5, 0, 7, 0, "#b63f27", "#ffa23a"), INK, .9);
-  // ön kol
-  if (s.attack > 0) {
-    limb(g, "#2aa093", 3.8, [1, top + 4], [8, top + 6], [14, top + 5]); oval(g, 15, top + 5, 2.6, 2.6, "#f0b083", INK, .8);
-    g.beginPath(); g.arc(8, top + 6, 17, -1.1, 1.1); g.strokeStyle = "#fff2b8cc"; g.lineWidth = 3.5; g.stroke();
-  } else {
-    const hx = 3 - sw * 7, hand = top + 13 - (air ? 7 : 0);
-    limb(g, "#2aa093", 3.8, [1, top + 4], [-sw * 3 + 2, top + 9], [hx, hand]); oval(g, hx, hand + 1, 2.3, 2.3, "#f0b083", INK, .8);
-  }
+  const paint = dx => g.drawImage(hero, f % 4 * 368, Math.floor(f / 4) * 368, 368, 368, -fw / 2 + dx, -346 * k, fw, fw);
+  if (s.dash > 0) { const a = g.globalAlpha; for (let i = 3; i; i--) { g.globalAlpha = a * (.3 - i * .07); paint(-i * 11); } g.globalAlpha = a; }
+  paint(0);
+  if (s.attack > 0) { g.beginPath(); g.arc(10, -36, 20, -.9, .9); g.strokeStyle = "#fff6d0bb"; g.lineWidth = 2.5; g.stroke(); }
   g.restore();
 }
 
 function drawItem(i, t) {
-  const g = ctx, x = i.x - s.cam, y = i.d + i.y;
-  if (x < -30 || x > W + 30) return;
+  const x = i.x - s.cam, y = i.d + i.y;
+  if (x < -40 || x > W + 40) return;
   if (i.t === "simit") {
     const cy = y - 8 + Math.sin(t * 4 + i.x) * 1.5;
-    oval(g, x, cy, 15, 15, rad(g, x, cy, 15, "#ffe98a77", "#ffd05a00"));
-    g.beginPath(); g.arc(x, cy, 5.6, 0, TAU);
-    g.strokeStyle = INK; g.lineWidth = 6.2; g.stroke();
-    g.strokeStyle = lin(g, x - 7, cy + 7, x + 7, cy - 7, "#8a3f1c", "#d67a25", "#ffc456"); g.lineWidth = 4.4; g.stroke();
-    for (let k = 0; k < 11; k++) oval(g, x + Math.cos(k * 1.9) * (4.6 + k % 3), cy + Math.sin(k * 1.9) * (4.6 + k % 3), .7, .5, "#fff0c4");
+    oval(ctx, x, cy, 16, 16, rad(ctx, x, cy, 16, "#ffe98a88", "#ffd05a00"));
+    ctx.drawImage(simitImg, x - 9.5, cy - 9.5, 19, 19);
   } else if (i.t === "box") {
-    box(g, x - 9.5, y - 18, 19, 18, 2, lin(g, x - 9, 0, x + 10, 0, "#6b3026", "#b4672f", "#eaa04c"), INK, 1.2);
-    for (const k of [-3.5, 3]) line(g, "#5a2a22", .7, [x + k, y - 15], [x + k, y - 3]);
-    limb(g, "#b96c32", 2.4, [x - 6.5, y - 15], [x + 6.5, y - 3]);
-    for (const yy of [y - 18, y - 3.5]) box(g, x - 10.5, yy, 21, 3.5, 1, lin(g, x - 10, 0, x + 10, 0, "#7b3a28", "#f2ac55"), INK, .9);
+    ctx.drawImage(crateImg, x - 13.6, y - 169 * .142, 192 * .142, 192 * .142);
   } else {
-    const f = Math.sin(t * 10) * 7;
-    path(g, [[x - 1, y - 7], [x + 9, y - 8 - f * .6], [x + 4, y - 4]], "#8d93a8", INK, .8);
-    oval(g, x + 1, y - 5, 8, 4.2, lin(g, 0, y - 9, 0, y, "#fffaf0", "#c9b8bc"), INK, 1);
-    path(g, [[x + 7, y - 6], [x + 14, y - 8], [x + 8, y - 3]], "#e8dcd4", INK, .7);
-    oval(g, x - 6, y - 8, 4, 3.8, "#fffaf0", INK, .9); path(g, [[x - 9.5, y - 9], [x - 15, y - 7], [x - 9, y - 6]], "#ffa530", INK, .6); oval(g, x - 7, y - 9, .8, .8, INK);
-    path(g, [[x - 3, y - 7], [x + 3, y - 10 - f], [x + 13, y - 9 - f * 1.2], [x + 5, y - 5]], lin(g, x - 3, 0, x + 13, 0, "#fffaf0", "#9b9fb4"), INK, .9);
+    const f = Math.floor(t * 6 + i.x) & 1;
+    ctx.drawImage(gullImg, f * 256, 0, 256, 224, x - 16.5, y - 21, 33, 28.9);
   }
 }
 
