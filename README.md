@@ -45,3 +45,7 @@ HTTPS sağlık denetimi başarılı olduğunda Android uygulamasında **Birlikte
 ## REA incelemesi
 
 [İnceleme notları](analysis/README.md) ikili dosya incelemesinin kapsamını ve nasıl yineleneceğini açıklar. Çalışma akışı yalnızca rapor üretir. Mobil prototipin çizimleri, oyun kuralları ve sunucu kodu bu depo için yazılmıştır.
+
+## İstanbul Koşusu (ayrı uygulama)
+
+`istanbul/` klasöründe yatay ekranlı, paralaks katmanlı ikinci bir oyun bulunur. `ANDROID_HOME` ayarlıyken `bash scripts/build-istanbul.sh` komutu `build/istanbul-kosusu.apk` dosyasını üretir. Güncellemelerde aynı imzayı korumak için `KEYSTORE` ile kalıcı bir anahtar dosyası verin.

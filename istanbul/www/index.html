@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>İstanbul Koşusu</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#12233d;touch-action:none;user-select:none;-webkit-user-select:none;font-family:sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.pad{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:4px}
+#dirs{left:max(28px,env(safe-area-inset-left));grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,48px)}
+#acts{right:max(28px,env(safe-area-inset-right));grid-template-columns:repeat(2,74px);grid-template-rows:repeat(2,66px);gap:10px}
+button{border:2px solid #ffffffaa;background:#101a2c99;color:#fff;font:bold 20px sans-serif;border-radius:14px;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent}
+#acts button{border-radius:50%;width:66px;height:66px;font-size:12px}
+button.on{background:#f39a2bdd;transform:scale(.94)}
+[data-k=up]{grid-area:1/2}[data-k=left]{grid-area:2/1}[data-k=right]{grid-area:2/3}[data-k=down]{grid-area:3/2}
+[data-k=run]{grid-area:1/1}[data-k=dash]{grid-area:1/2}[data-k=attack]{grid-area:2/1}[data-k=jump]{grid-area:2/2}
+#msg{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);background:#101a2cdd;color:#fff;border-radius:14px;padding:12px 24px;text-align:center;font-size:13px}
+#msg b{display:block;font-size:22px;margin-bottom:4px}
+#msg[hidden]{display:none}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="dirs" class="pad">
+<button data-k="up" aria-label="Yukarı">▲</button><button data-k="left" aria-label="Sol">◀</button>
+<button data-k="right" aria-label="Sağ">▶</button><button data-k="down" aria-label="Eğil">▼</button>
+</div>
+<div id="acts" class="pad">
+<button data-k="run">KOŞ</button><button data-k="dash">ATIL</button>
+<button data-k="attack">VUR</button><button data-k="jump">ZIPLA</button>
+</div>
+<div id="msg"><b>İstanbul Koşusu</b>Simitleri topla, sandıkları VUR ile kır ya da üstünden atla.<br>Başlamak için bir tuşa bas.</div>
+<script src="art.js"></script><script src="game.js"></script>
+</body></html>
