@@ -45,13 +45,16 @@ const Art = (() => {
     mins.filter(m => m[1] < 56).forEach(([dx, h]) => minaret(g, x + dx * k, base, h * k, stone, lead, ink));
   }
   // Karo: genişliği P; taşan parçalar diğer kenardan devam eder. haze = alta doğru yoğunlaşan pus.
-  function layer(P, draw, haze) {
+  function layer(P, draw, haze, base, over) {
     const c = make(P, H), g = c.getContext("2d");
+    if (base) base(g);
     for (const off of [-P, 0, P]) { g.save(); g.translate(off, 0); draw(g, rng(7919)); g.restore(); }
     if (haze) {
       g.globalCompositeOperation = "source-atop";
       g.fillStyle = lin(g, 0, 60, 0, 175, `rgba(255,196,140,${haze[0]})`, `rgba(255,214,150,${haze[1]})`); g.fillRect(0, 0, P, H);
+      g.globalCompositeOperation = "source-over";
     }
+    if (over) over(g);
     return c;
   }
   // --- katmanlar ---
@@ -210,21 +213,21 @@ const Art = (() => {
   const ground = () => layer(384, (g, r) => {
     for (let x = 0; x < 384; x += 24) { wall(g, x, 148, 3.4, 18, ["#8a5a48", "#54323a", "#331e2e"], "#2a1726"); oval(g, x + 1.7, 147, 3, 3, rad(g, x + 3, 146, 4, "#c98a58", "#3a2130")); }
     line(g, "#402533", 2.6, [-2, 153], [386, 153]); line(g, "#ffb8708c", .8, [-2, 152], [386, 152]); line(g, "#402533", 1.3, [-2, 159.5], [386, 159.5]);
-    box(g, -2, 163.5, 388, 6, 1, lin(g, 0, 163, 0, 170, "#ffe2a6", "#c58a63"), "#6c3b35", .8);
-    g.fillStyle = lin(g, 0, 169, 0, H, "#8f4a37", "#5b2a2c", "#391a26"); g.fillRect(-1, 169.5, 386, 47);
+    box(g, -20, 163.5, 424, 6, 1, lin(g, 0, 163, 0, 170, "#ffe2a6", "#c58a63"), "#6c3b35", .8);
     let y = 170.5;
     [[4.5, 12], [5.2, 16], [6.4, 16], [7.4, 24], [8.6, 24], [11, 32]].forEach(([h, w], j) => {
-      for (let x = -(j % 2) * w / 2; x < 384; x += w) {
+      for (let x = (j % 2) * w / 2; x < 384; x += w) { // karo başına tam sayıda taş
         const t = r(), a = ["#d98d5c", "#c67a52", "#e19a63"][Math.floor(t * 3)], b = ["#8f4c42", "#7e4040", "#9b5845"][Math.floor(t * 3)];
         box(g, x + .9, y + r() * .5, w - 1.8, h - .6, 2.4, lin(g, 0, y, 0, y + h, a, b), "#4a2029", .6);
         line(g, "#ffd59a77", .7, [x + 3, y + 1.2], [x + w - 4, y + 1.2]);
       }
       y += h + .9;
     });
-    g.fillStyle = lin(g, 0, 185, 0, H, "#0000", "#2a0c1c99"); g.fillRect(-1, 185, 386, 32);
     for (let i = 0; i < 60; i++) { const x = r() * 384, py = 172 + r() * 42; oval(g, x, py, .8 + r() * 1.4, .6 + r(), "#5a2a2c"); oval(g, x + .3, py - .4, .6, .4, "#f0b274"); }
     for (let i = 0; i < 18; i++) { const x = r() * 384; for (let k = -2; k <= 2; k++) line(g, k % 2 ? "#8d8a35" : "#c7ad45", .8, [x + k, 164.5], [x + k * 2.2, 158 + Math.abs(k) + r() * 2]); }
-  });
+  }, null,
+    g => { g.fillStyle = lin(g, 0, 169, 0, H, "#8f4a37", "#5b2a2c", "#391a26"); g.fillRect(0, 169.5, 384, 47); },
+    g => { g.fillStyle = lin(g, 0, 185, 0, H, "#0000", "#2a0c1c99"); g.fillRect(0, 185, 384, 32); });
   function front(i) {
     const c = make(260, H), g = c.getContext("2d"), r = rng(31 + i * 2246822519 >>> 0);
     const leaf = (x, y, s, a, col) => { g.save(); g.translate(x, y); g.rotate(a); oval(g, 0, s, s * .55, s, col, "#2a1420", .5); line(g, "#ffd98a66", .4, [0, 1], [0, s * 1.7]); g.restore(); };
