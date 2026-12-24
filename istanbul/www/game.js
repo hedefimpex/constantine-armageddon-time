@@ -2,40 +2,36 @@
 const canvas = document.getElementById("c"), ctx = canvas.getContext("2d"), msg = document.getElementById("msg");
 const H = Art.H, FLOOR = 190;
 const BACK = 171, FRONT = 212; // yürünebilir derinlik şeridi (ayakların ekran y'si)
-const LIFT = 22; // arka katmanlar kaldırıma yer açmak için yukarı alınır
-let W = 468, sky, shade, layers, ground, drawTrees, drawFront;
-function build() {
-  Art.setScale(canvas.height / H);
-  layers = [ // [karo, kaydırma katsayısı]
-    [Art.clouds(), .03], [Art.far(), .08], [Art.oldCity(), .18], [Art.bosphorus(), .3], [Art.shore(), .5]];
-  ground = Art.ground();
-  drawTrees = chunked(Art.trees, 200); drawFront = chunked(Art.front, 260);
+let W = 468, shade;
+
+// Fotoğraf katmanları. s: birim/piksel, row→y: görselin hangi satırı ekranda nereye oturur,
+// r0-r1: görselin dolu satırları, f: kaydırma katsayısı.
+function photo(name, f, s, row, y, r0, r1) {
+  const img = new Image(); img.src = `img/${name}.webp`;
+  return { img, f, s, y: y + (r0 - row) * s, r0, r1 };
 }
+const sky = photo("sky", 0, 1, 0, 0, 0, 672);
+const layers = [
+  photo("clouds", .03, .3, 27, 24, 20, 300),
+  photo("far", .08, .3, 240, 76, 0, 544),
+  photo("oldcity", .18, .28, 427, 140, 36, 430),
+  photo("bosphorus", .3, .3, 270, 122, 90, 432),
+  photo("shore", .5, .275, 339, 166, 0, 345),
+  photo("trees", .7, .24, 393, 167, 200, 400)];
+const ground = photo("ground", 1, .265, 575, 170, 500, 756);
+const front = photo("front", 1.6, 216 / 448, 0, 0, 0, 448);
+let ready = false;
+Promise.all([sky, ...layers, ground, front].map(l => l.img.decode())).then(() => { ready = true; });
+
 // Ekran çözünürlüğünde çiz (S25 FE: 2340x1080); oyun koordinatları 216 birim yükseklikte.
 function resize() {
   const h = Math.min(1080, Math.round(innerHeight * devicePixelRatio));
-  const w = Math.round(h * innerWidth / innerHeight), rebuild = h !== canvas.height || !layers;
+  const w = Math.round(h * innerWidth / innerHeight);
   canvas.width = w; canvas.height = h; W = w * H / h;
-  ctx.imageSmoothingQuality = "high";
-  if (rebuild) build();
-  // gökyüzü + güneş ışıması ve köşe gölgesi
-  sky = Art.make(W, H); shade = Art.make(W, H);
-  const g = sky.getContext("2d"), sx = W * .7, sy = 112;
-  g.drawImage(Art.sky(), 0, 0, W, H);
-  Art.oval(g, sx, sy, 150, 150, Art.rad(g, sx, sy, 150, "#fffbd0ee", "#ffdf8855", "#ffc06000"));
-  Art.oval(g, sx, sy, 17, 17, "#fffce0");
+  Art.setScale(h / H);
+  shade = Art.make(W, H); // köşe gölgesi bir kez üretilir
   const v = shade.getContext("2d");
-  v.fillStyle = Art.rad(v, W / 2, H / 2, W * .66, "#0000", "#0000", "#3a0f2870"); v.fillRect(0, 0, W, H);
-}
-
-// Parça geri dönüşümü: yalnızca kameraya yakın parçalar bellekte tutulur.
-function chunked(build, width) {
-  const live = new Map();
-  return (scroll, lo, hi) => {
-    const a = Math.floor((scroll + lo) / width), b = Math.floor((scroll + hi) / width);
-    for (const k of live.keys()) if (k < a - 1 || k > b + 1) live.delete(k);
-    for (let i = a; i <= b; i++) { if (!live.has(i)) live.set(i, build(i)); ctx.drawImage(live.get(i), i * width - scroll, 0, width, H); }
-  };
+  v.fillStyle = Art.rad(v, W / 2, H / 2, W * .66, "#0000", "#0000", "#0a142860"); v.fillRect(0, 0, W, H);
 }
 addEventListener("resize", resize); resize();
 
@@ -126,10 +122,10 @@ function zoomed(depth, draw) {
   const z = 1 + (s.zoom - 1) * depth;
   ctx.save(); ctx.translate(W / 2, FLOOR); ctx.scale(z, z); ctx.translate(-W / 2, -FLOOR); draw(); ctx.restore();
 }
-function tile(img, scroll, y0 = 0, y1 = H) { // yalnızca görünen satırlar çizilir
-  const k = img.height / H;
-  const P = img.lw; let x = -(((scroll % P) + P) % P) - P;
-  for (; x < W + 40; x += P) ctx.drawImage(img, 0, y0 * k, img.width, (y1 - y0) * k, x, y0, P + .4, y1 - y0);
+function tile(l, scroll) {
+  const P = l.img.width * l.s; let x = -(((scroll % P) + P) % P) - P; // yalnızca ekrana giren kopyalar
+  for (; x < W + 40; x += P) if (x + P > -40)
+    ctx.drawImage(l.img, 0, l.r0, l.img.width, l.r1 - l.r0, x, l.y, P + .3, (l.r1 - l.r0) * l.s);
 }
 
 const { TAU, lin, rad, paint, path, box, oval, line } = Art;
@@ -215,13 +211,11 @@ function shadow(x, d, w) {
 function render(t) {
   ctx.setTransform(canvas.height / H, 0, 0, canvas.height / H, 0, 0);
   ctx.lineJoin = ctx.lineCap = "round";
-  ctx.drawImage(sky, 0, 0, W, H);
-  layers.forEach(([img, f], n) => zoomed(f, () => {
-    ctx.save(); if (n) ctx.translate(0, -LIFT); tile(img, s.cam * f + (n === 0 ? t * 3 : 0), 0, n ? 194 : 120); ctx.restore();
-  }));
-  zoomed(.7, () => { ctx.save(); ctx.translate(0, -LIFT); drawTrees(s.cam * .7, -40, W + 40); ctx.restore(); });
+  ctx.imageSmoothingQuality = "medium";
+  ctx.drawImage(sky.img, 0, 0, W, H);
+  layers.forEach((l, n) => zoomed(l.f, () => tile(l, s.cam * l.f + (n === 0 ? t * 3 : 0))));
   zoomed(1, () => {
-    tile(ground, s.cam, 142);
+    tile(ground, s.cam);
     for (const i of s.items) shadow(i.x, i.d, i.t === "box" ? 20 : 12);
     shadow(s.x, s.d, 17);
     // Öndeki (büyük d) sonra çizilir: karakter nesnelerin önünden ve arkasından geçer.
@@ -233,7 +227,7 @@ function render(t) {
     const x = ((i * 137.5 + t * (4 + i % 5) - s.cam * 1.2) % (W + 20) + W + 20) % (W + 20) - 10, y = 40 + (i * 53) % 160 + Math.sin(t + i) * 5;
     oval(ctx, x, y, .7 + i % 3 * .35, .7 + i % 3 * .35, "#fff0b477");
   }
-  zoomed(1.6, () => drawFront(s.cam * 1.6, -60, W + 60));
+  zoomed(1.6, () => tile(front, s.cam * 1.6));
   ctx.drawImage(shade, 0, 0, W, H);
   box(ctx, W / 2 - 84, 5, 168, 17, 8, lin(ctx, 0, 5, 0, 22, "#fff0cc", "#e7b980"), "#4e2c22", 1.6);
   ctx.textAlign = "center"; ctx.font = "bold 10px serif";
@@ -244,7 +238,7 @@ function render(t) {
 let last = performance.now(), clock = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!document.hidden) { clock += dt; if (started) update(dt); render(clock); }
+  if (!document.hidden && ready) { clock += dt; if (started) update(dt); render(clock); }
   for (const k in pressed) delete pressed[k];
   requestAnimationFrame(frame);
 }
