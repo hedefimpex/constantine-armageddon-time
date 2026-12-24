@@ -132,15 +132,19 @@ const Art = (() => {
     }
     return c;
   }
-  // Zemin: rıhtım korkuluğu, arnavut kaldırımı
+  // Zemin: rıhtım korkuluğu ve derinliğe göre büyüyen arnavut kaldırımı
   const ground = () => layer(192, (p, r) => {
-    for (let x = 0; x < 192; x += 24) { p.R("#1e2b3a", x, 172, 3, 15); p.disc("#1e2b3a", x + 1, 171, 2); }
-    p.R("#1e2b3a", 0, 175, 192, 2); p.R("#1e2b3a", 0, 181, 192, 1);
-    p.R("#d8c9a8", 0, 186, 192, 4); p.R("#4a4650", 0, 190, 192, 26);
-    for (let j = 0; j < 4; j++) for (let x = -(j % 2) * 6; x < 192; x += 12) {
-      p.R(["#8d8790", "#9d949a", "#7b7682"][Math.floor(r() * 3)], x + 1, 191 + j * 6, 10, 5); p.R("#bdb4b8", x + 2, 191 + j * 6, 6, 1);
-    }
-    for (let i = 0; i < 16; i++) { const x = r() * 192; p.R("#3f9a3c", x, 185, 1, 3); p.R("#5cc24a", x + 2, 186, 1, 2); }
+    for (let x = 0; x < 192; x += 24) { p.R("#1e2b3a", x, 150, 3, 15); p.disc("#1e2b3a", x + 1, 149, 2); }
+    p.R("#1e2b3a", 0, 153, 192, 2); p.R("#1e2b3a", 0, 159, 192, 1);
+    p.R("#d8c9a8", 0, 164, 192, 4); p.R("#4a4650", 0, 168, 192, 48);
+    let y = 169;
+    [[4, 8], [5, 12], [6, 12], [7, 16], [9, 16], [11, 24]].forEach(([h, w], j) => {
+      for (let x = -(j % 2) * w / 2; x < 192; x += w) {
+        p.R(["#8d8790", "#9d949a", "#7b7682"][Math.floor(r() * 3)], x + 1, y, w - 2, h); p.R("#bdb4b8", x + 2, y, w - 6, 1);
+      }
+      y += h + 1;
+    });
+    for (let i = 0; i < 16; i++) { const x = r() * 192; p.R("#3f9a3c", x, 163, 1, 3); p.R("#5cc24a", x + 2, 164, 1, 2); }
   });
   // Ön plan: çınar gövdesi, sokak lambası, sarkan sarmaşık
   function front(i) {

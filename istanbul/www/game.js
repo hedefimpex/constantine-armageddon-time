@@ -1,6 +1,8 @@
 "use strict";
 const canvas = document.getElementById("c"), ctx = canvas.getContext("2d"), msg = document.getElementById("msg");
 const H = Art.H, FLOOR = 190;
+const BACK = 171, FRONT = 212; // yürünebilir derinlik şeridi (ayakların ekran y'si)
+const LIFT = 22; // arka katmanlar kaldırıma yer açmak için yukarı alınır
 let W = 468; // S25 FE yatay: 2340x1080 = 468x216 piksel, 5 kat büyütme
 function resize() {
   W = Math.round(H * innerWidth / innerHeight);
@@ -38,14 +40,15 @@ addEventListener("pointerdown", e => { start(); fingers.set(e.pointerId, keyAt(e
 addEventListener("pointermove", e => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, keyAt(e)); sync(); } });
 for (const t of ["pointerup", "pointercancel"]) addEventListener(t, e => { fingers.delete(e.pointerId); sync(); });
 addEventListener("contextmenu", e => e.preventDefault());
-const map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", " ": "jump", x: "attack", z: "dash", Shift: "run" };
+const map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", c: "duck", " ": "jump", x: "attack", z: "dash", Shift: "run" };
 addEventListener("keydown", e => { if (map[e.key]) { start(); setKey(map[e.key], true); } });
 addEventListener("keyup", e => { if (map[e.key]) setKey(map[e.key], false); });
 addEventListener("blur", () => { fingers.clear(); for (const k in keys) setKey(k, false); });
 
 let best = +localStorage.getItem("best") || 0, started = false, s;
 function reset() {
-  s = { x: 0, y: FLOOR, vx: 0, vy: 0, face: 1, step: 0, attack: 0, dash: 0, cool: 0, hurt: 0, hp: 3, score: 0,
+  s = { x: 0, d: FLOOR, y: 0, vx: 0, vd: 0, vy: 0,   // d: derinlik, y: zıplama yüksekliği (yukarı negatif)
+        face: 1, step: 0, attack: 0, dash: 0, cool: 0, hurt: 0, hp: 3, score: 0,
         cam: -W * .4, zoom: 1, next: 260, items: [], over: false };
 }
 function start() {
@@ -57,8 +60,9 @@ reset();
 function spawn() {
   while (s.next < s.x + W * 1.5) {
     const n = Math.random();
-    s.items.push(n < .62 ? { t: "simit", x: s.next, y: FLOOR - (Math.random() < .5 ? 10 : 46) }
-      : n < .85 ? { t: "box", x: s.next, y: FLOOR } : { t: "gull", x: s.next, y: FLOOR - 29 });
+    const d = BACK + 3 + Math.random() * (FRONT - BACK - 6); // her nesnenin kendi derinliği var
+    s.items.push(n < .62 ? { t: "simit", x: s.next, d, y: Math.random() < .5 ? -10 : -46 }
+      : n < .85 ? { t: "box", x: s.next, d, y: 0 } : { t: "gull", x: s.next, d, y: -29 });
     s.next += 70 + Math.random() * 90;
   }
   s.items = s.items.filter(i => i.x > s.x - W * 2);
@@ -66,24 +70,27 @@ function spawn() {
 
 function update(dt) {
   if (s.over) { s.hurt -= dt; return; }
-  const duck = (keys.down) && s.y >= FLOOR, move = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const duck = keys.duck && s.y >= 0, move = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const depth = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
   if (move) s.face = move;
   s.cool -= dt; s.attack -= dt; s.dash -= dt; s.hurt -= dt;
   if (pressed.attack && s.attack <= -.1) s.attack = .22;
   if (pressed.dash && s.cool <= 0) { s.dash = .2; s.cool = .8; }
-  if ((pressed.jump || pressed.up) && s.y >= FLOOR) s.vy = -265;
+  if (pressed.jump && s.y >= 0) s.vy = -265;
   const speed = duck ? 35 : keys.run ? 165 : 95;
   s.vx = s.dash > 0 ? s.face * 330 : move * speed;
-  s.x += s.vx * dt; s.vy += 700 * dt; s.y = Math.min(FLOOR, s.y + s.vy * dt); if (s.y >= FLOOR) s.vy = 0;
-  s.step += Math.abs(s.vx) * dt / 11;
+  s.vd = depth * speed * .6;
+  s.x += s.vx * dt; s.d = Math.max(BACK, Math.min(FRONT, s.d + s.vd * dt));
+  s.vy += 700 * dt; s.y = Math.min(0, s.y + s.vy * dt); if (s.y >= 0) s.vy = 0;
+  s.step += Math.hypot(s.vx, s.vd) * dt / 11;
   spawn();
   const top = s.y - (duck ? 20 : 34);
   for (const i of s.items) {
     if (i.t === "gull") i.x -= 28 * dt;
-    const dx = i.x - s.x;
-    if (i.t !== "simit" && s.attack > 0 && dx * s.face > -4 && dx * s.face < 30 && i.y > top - 8 && i.y - 14 < s.y) { i.gone = true; s.score += 5; continue; }
+    const dx = i.x - s.x, near = Math.abs(i.d - s.d) < 8;
+    if (near && i.t !== "simit" && s.attack > 0 && dx * s.face > -4 && dx * s.face < 30 && i.y > top - 8 && i.y - 14 < s.y) { i.gone = true; s.score += 5; continue; }
     const h = i.t === "box" ? 16 : 9;
-    if (Math.abs(dx) < 11 && i.y > top && i.y - h < s.y) {
+    if (near && Math.abs(dx) < 11 && i.y > top && i.y - h < s.y) {
       if (i.t === "simit") { i.gone = true; s.score += 10; }
       else if (s.hurt <= 0) {
         i.gone = true; s.hp--; s.hurt = 1;
@@ -114,7 +121,7 @@ const hero = Art.make(32, 40), hp = Art.pen(hero.getContext("2d"));
 const outline = Art.make(32, 40); // koyu dış çizgi karakteri arka plandan ayırır
 function drawHero(duck) {
   const g = hero.getContext("2d"), R = hp.R; g.clearRect(0, 0, 32, 40);
-  const moving = Math.abs(s.vx) > 1, air = s.y < FLOOR, a = air ? 4 : moving ? Math.round(Math.sin(s.step) * 5) : 0;
+  const moving = Math.hypot(s.vx, s.vd) > 1, air = s.y < 0, a = air ? 4 : moving ? Math.round(Math.sin(s.step) * 5) : 0;
   const d = duck ? 8 : 0;
   R("#1d2942", 12 - a / 2, 28 + d / 2, 4, 10 - d / 2); R("#2c3d63", 17 + a / 2, 28 + d / 2, 4, 10 - d / 2);
   R("#6b3b22", 11 - a, 37, 6, 3); R("#84492a", 17 + a, 37, 6, 3);
@@ -127,14 +134,14 @@ function drawHero(duck) {
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) o.drawImage(hero, dx, dy);
   o.globalCompositeOperation = "source-in"; o.fillStyle = "#14101f"; o.fillRect(0, 0, 32, 40);
   o.globalCompositeOperation = "source-over"; o.drawImage(hero, 0, 0);
-  ctx.save(); ctx.translate(Math.round(s.x - s.cam), Math.round(s.y)); ctx.scale(s.face, 1);
+  ctx.save(); ctx.translate(Math.round(s.x - s.cam), Math.round(s.d + s.y)); ctx.scale(s.face, 1);
   if (s.dash > 0) { ctx.globalAlpha = .3; ctx.drawImage(outline, -34, -40); ctx.globalAlpha = 1; }
   if (s.hurt <= 0 || Math.floor(s.hurt * 12) % 2) ctx.drawImage(outline, -16, -40);
   ctx.restore();
 }
 
 function drawItem(i, t) {
-  const p = Art.pen(ctx), x = Math.round(i.x - s.cam), y = i.y;
+  const p = Art.pen(ctx), x = Math.round(i.x - s.cam), y = Math.round(i.d + i.y);
   if (x < -30 || x > W + 30) return;
   if (i.t === "simit") {
     const cy = y - 6 + Math.round(Math.sin(t * 4 + i.x));
@@ -150,15 +157,26 @@ function drawItem(i, t) {
   }
 }
 
+function shadow(x, d, w) {
+  const p = Art.pen(ctx); ctx.globalAlpha = .35;
+  p.R("#0b0913", x - s.cam - w / 2, d - 2, w, 3); p.R("#0b0913", x - s.cam - w / 2 + 2, d - 3, w - 4, 5);
+  ctx.globalAlpha = 1;
+}
+
 function render(t) {
   ctx.drawImage(sky, 0, 0, W, H);
   Art.pen(ctx).disc("#fff3b0", Math.round(W * .82), 30, 13);
-  layers.forEach(([img, f], n) => zoomed(f, () => tile(img, s.cam * f + (n === 0 ? t * 3 : 0))));
-  zoomed(.7, () => drawTrees(s.cam * .7, -40, W + 40));
+  layers.forEach(([img, f], n) => zoomed(f, () => {
+    ctx.save(); if (n) ctx.translate(0, -LIFT); tile(img, s.cam * f + (n === 0 ? t * 3 : 0)); ctx.restore();
+  }));
+  zoomed(.7, () => { ctx.save(); ctx.translate(0, -LIFT); drawTrees(s.cam * .7, -40, W + 40); ctx.restore(); });
   zoomed(1, () => {
     tile(ground, s.cam);
-    for (const i of s.items) drawItem(i, t);
-    drawHero(keys.down && s.y >= FLOOR);
+    for (const i of s.items) shadow(i.x, i.d, i.t === "box" ? 20 : 12);
+    shadow(s.x, s.d, 16);
+    // Öndeki (büyük d) sonra çizilir: karakter nesnelerin önünden ve arkasından geçer.
+    const order = [...s.items.map(i => [i.d, () => drawItem(i, t)]), [s.d, () => drawHero(keys.duck && s.y >= 0)]];
+    for (const [, draw] of order.sort((a, b) => a[0] - b[0])) draw();
   });
   // Ön plan karakteri kapatırken yarı saydam kalır.
   ctx.globalAlpha = .88; zoomed(1.6, () => drawFront(s.cam * 1.6, -60, W + 60)); ctx.globalAlpha = 1;
