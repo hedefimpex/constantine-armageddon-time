@@ -5,7 +5,7 @@ const Pine = (() => {
   const stump = img("stump"), cone = img("cone"), bird = img("bird");
   const layer = (n, f, s, y = 0) => ({ img: img(n), f, s, y, r0: 0 });
   const far = layer("far", .1, 1 / 3.5), mid = layer("mid", .3, .25), near = layer("near", .6, .25),
-        ground = layer("ground", 1, .2, 162), front = layer("front", 1.5, 1 / 3);
+        ground = layer("ground", 1, .2, 162), front = layer("front", 1.5, 1 / 3, 26); // aşağıda dursun, karakteri kapatmasın
   const all = [far, mid, near, ground, front];
   const images = [...all.map(l => l.img), stump, cone, bird];
   const ready = () => { for (const l of all) l.r1 = l.img.height; };
