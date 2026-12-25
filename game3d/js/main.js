@@ -3,24 +3,26 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import GLB from "../models/out/index.js";
+import { makeToys } from "./toys.js";
+import { mood, post } from "./fx.js";
+import { sfx, wake } from "./sound.js";
 import { materials, boxUV, skyTex, puffTex, label } from "./materials.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color("#5b4436"); scene.fog = new THREE.Fog("#5b4436", 38, 95);
+const scene = new THREE.Scene(); scene.background = new THREE.Color("#171022"); scene.fog = new THREE.Fog("#171022", 30, 80);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
-scene.environmentIntensity = .35;
+scene.environmentIntensity = .14;
 const camera = new THREE.PerspectiveCamera(48, 1, .1, 200);
-const resize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener("resize", resize); resize();
 
-scene.add(new THREE.HemisphereLight("#cfe0ff", "#6b4a30", .8));
-const sun = new THREE.DirectionalLight("#ffe2b8", 2.4);
+scene.add(new THREE.HemisphereLight("#7d93ff", "#24120e", .42));
+const sun = new THREE.DirectionalLight("#ffa85c", 2.5);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 3;
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
 scene.add(sun, sun.target);
@@ -34,6 +36,7 @@ const solid = (x, y, z, w, h, d, extra = {}) => { const s = { min: V(x - w / 2, 
 const rbox = (w, h, d, mat, r = .12) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat);
 const cyl = (r, h, mat, seg = 32, r2 = r) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), mat);
 const ball = (r, mat) => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat);
+const P = { pos: V(), vel: V(), face: Math.PI / 2, ground: null, jumps: 0, dash: 0, dashCool: 0, safe: V(), got: 0, won: false, time: 0, step: 0, squash: 0 };
 // ---------- Sculta modelleri ----------
 // GLB'den yalnızca geometri alınır; parça adının "_" öncesi malzemeyi seçer
 function parseGlb(bytes) {
@@ -144,10 +147,15 @@ solid(36, 7.3, -8.5, 2.2, 1, 2.2); solid(36, 8.75, -9.7, 2.16, 2, .18); // gövd
 const star = model("star", 36, 9.3, -8.5, scene);
 
 // toplanacak altın düğmeler
-const buttons = [[-6, .8, 1], [-1, 1.7, -1], [2.6, 2.6, -2], [5.6, 3.5, -2], [10, 3.5, -2], [14.2, 3.5, -2], [8, .8, 7.5], [19.5, 4.8, -1], [23, 6.4, -6], [20, 7.3, -10], [30, 7.3, -7.5], [34.5, 7.6, -8.5]].map(([x, y, z]) => {
+function addButton(x, y, z, hidden) {
   const g = new THREE.Group(); model("button", 0, 0, 0, g).rotation.x = Math.PI / 2;
-  g.position.set(x, y, z); scene.add(g); return g;
-});
+  g.position.set(x, y, z); g.visible = !hidden; g.hidden0 = !!hidden; scene.add(g); return g;
+}
+const buttons = [[-6, .8, 1], [-1, 1.7, -1], [2.6, 2.6, -2], [5.6, 3.5, -2], [10, 3.5, -2], [14.2, 3.5, -2], [8, .8, 7.5], [19.5, 4.8, -1], [23, 6.4, -6], [20, 7.3, -10], [30, 7.3, -7.5], [34.5, 7.6, -8.5]].map(([x, y, z]) => addButton(x, y, z));
+
+// atmosfer ve oyuncaklar
+const lights = mood(scene, (name, x, y, z, parent, swap) => model(name, x, y, z, parent || still, swap), MAT);
+const toys = makeToys({ scene, still, model, solid, solids, MAT, P, V, lights, addButton: (...a) => { const g = addButton(...a); buttons.push(g); return g; } });
 
 // duran nesneleri malzeme ve bölgeye göre tek çizimde birleştir
 {
@@ -182,40 +190,44 @@ const release = () => { axis.x = axis.y = 0; axis.id = null; knob.style.transfor
 stick.addEventListener("pointerdown", e => { if (axis.id !== null) return; axis.id = e.pointerId; stick.setPointerCapture(e.pointerId); steer(e); });
 stick.addEventListener("pointermove", e => { if (e.pointerId === axis.id) steer(e); });
 for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) stick.addEventListener(t, e => { if (e.pointerId === axis.id) release(); });
-for (const n of ["jump", "dash"]) {
+for (const n of ["jump", "dash", "use"]) {
   const b = document.getElementById(n);
   b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); input[n] = true; b.classList.add("on"); });
   for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, () => b.classList.remove("on"));
 }
+addEventListener("pointerdown", wake, true); addEventListener("keydown", wake);
+const useButton = document.getElementById("use");
 // ekranın boş yerini sürükle: kamerayı döndür
 let yaw = -.35, pitch = .42, drag = null, idle = 9;
 renderer.domElement.addEventListener("pointerdown", e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener("pointermove", e => { if (drag?.id !== e.pointerId) return; yaw -= (e.clientX - drag.x) * .006; pitch = Math.max(.08, Math.min(1.1, pitch + (e.clientY - drag.y) * .004)); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
 for (const t of ["pointerup", "pointercancel"]) renderer.domElement.addEventListener(t, () => drag = null);
 addEventListener("contextmenu", e => e.preventDefault());
-addEventListener("keydown", e => { if (e.repeat) return; keys[e.key] = true; if (e.key === " ") input.jump = true; if (e.key === "z") input.dash = true; start(); });
+addEventListener("keydown", e => { if (e.repeat) return; keys[e.key] = true; if (e.key === " ") input.jump = true; if (e.key === "z") input.dash = true; if (e.key === "e") input.use = true; start(); });
 addEventListener("keyup", e => keys[e.key] = false);
 addEventListener("blur", () => { release(); for (const k in keys) keys[k] = false; });
 addEventListener("pointerdown", () => start(), true);
 
 // ---------- oyun ----------
-const P = { pos: V(), vel: V(), face: Math.PI / 2, ground: null, jumps: 0, dash: 0, dashCool: 0, safe: V(), got: 0, won: false, time: 0, step: 0, squash: 0 };
 let started = false, clock = 0;
 const RAD = .34, TALL = 1.7;
 function respawn(p) { P.pos.copy(p); P.vel.set(0, 0, 0); P.ground = null; P.dash = 0; }
 function reset() {
-  Object.assign(P, { got: 0, won: false, time: 0 }); P.safe.set(-8.5, .05, 3); respawn(P.safe); buttons.forEach(b => b.visible = true); yaw = -.35; showHud();
+  Object.assign(P, { got: 0, won: false, time: 0 }); P.safe.set(-8.5, .05, 3); respawn(P.safe); buttons.forEach(b => b.visible = !b.hidden0); toys.reset(); yaw = -.35; showHud();
 }
 const showHud = () => hud.textContent = `● ${P.got} / ${buttons.length}  ·  Yıldıza ulaş`;
-msg.innerHTML = `<b>Masa Macerası</b>Dev çalışma masasında altın düğmeleri topla, en yüksek raftaki yıldıza ulaş.<br>Sol kolla yürü, ekranı sürükleyip kamerayı çevir.<br>ZIPLA'ya havada tekrar basarsan çift zıplarsın. Silgi seni fırlatır.<br><br>Başlamak için dokun.`;
+msg.innerHTML = `<b>Masa Macerası</b>Dev çalışma masasında altın düğmeleri topla, en yüksek raftaki yıldıza ulaş.<br>Sol kolla yürü, ekranı sürükleyip kamerayı çevir.<br>ZIPLA'ya havada tekrar basarsan çift zıplarsın. Silgi ve davul seni fırlatır.<br>Zarları it, topu tekmele, dominoları devir, KULLAN düğmesiyle eşyaları çalıştır.<br><br>Başlamak için dokun.`;
 function start() { if (P.won && P.time > 0) { if (clock - P.wonAt < 1.5) return; reset(); } started = true; msg.hidden = true; }
 const hit = s => P.pos.x + RAD > s.min.x && P.pos.x - RAD < s.max.x && P.pos.z + RAD > s.min.z && P.pos.z - RAD < s.max.z && P.pos.y + TALL > s.min.y && P.pos.y < s.max.y;
 function slide(k, d) {
+  // bu hareketten önce de iç içe olunan kutu itmez (yoksa karakter kutunun öbür ucuna ışınlanır)
+  const inside = solids.filter(hit);
   P.pos[k] += d;
-  for (const s of solids) if (hit(s)) {
+  for (const s of solids) if (hit(s) && !inside.includes(s)) {
     const up = s.max.y - P.pos.y;
     if (up < .3 && P.ground) { P.pos.y = s.max.y; continue; } // küçük basamak
     if (s.bounce && up <= .55) { P.pos.y = s.max.y; P.vel.y = s.bounce; P.jumps = 1; P.squash = .25; P.ground = null; continue; } // silgiye yandan çarpınca da fırlat
+    if (s.push) s.push(k, P.vel[k]);
     P.pos[k] = d > 0 ? s.min[k] - RAD - 1e-3 : s.max[k] + RAD + 1e-3;
   }
 }
@@ -225,6 +237,9 @@ function step(dt) {
   const to = lift.move(clock), from = lift.min.clone().add(lift.max).multiplyScalar(.5), d = to.clone().sub(from);
   lift.min.add(d); lift.max.add(d); lift.mesh.position.copy(to);
   if (P.ground === lift) P.pos.add(d);
+  const can = toys.update(dt, clock); lights.update(clock);
+  if (input.use) { input.use = false; if (started) toys.use(); }
+  useButton.hidden = !can || !started; if (can) useButton.textContent = can.label;
   if (started && !P.won) {
     P.time += dt;
     let ix = axis.x + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), iy = axis.y + (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
@@ -238,7 +253,7 @@ function step(dt) {
       P.vel.x += (wx * 6.2 - P.vel.x) * k; P.vel.z += (wz * 6.2 - P.vel.z) * k;
       P.vel.y -= 24 * dt;
     }
-    if (input.jump && (P.ground || P.jumps < 2)) { if (!P.ground && P.jumps === 0) P.jumps = 1; P.jumps++; P.vel.y = P.jumps > 1 ? 8.2 : 9.2; P.ground = null; P.squash = .18; }
+    if (input.jump && (P.ground || P.jumps < 2)) { if (!P.ground && P.jumps === 0) P.jumps = 1; P.jumps++; P.vel.y = P.jumps > 1 ? 8.2 : 9.2; sfx.jump(); P.ground = null; P.squash = .18; }
     if (m > .05) { const want = Math.atan2(wx, wz); P.face += Math.atan2(Math.sin(want - P.face), Math.cos(want - P.face)) * Math.min(1, dt * 14); }
     slide("x", P.vel.x * dt); slide("z", P.vel.z * dt);
     const was = P.ground; P.ground = null; P.pos.y += P.vel.y * dt;
@@ -253,9 +268,9 @@ function step(dt) {
       const dx = P.pos.x - mb.mesh.position.x, dz = P.pos.z - mb.mesh.position.z;
       if (Math.hypot(dx, dz) < .85 && P.pos.y < 1) { const l = Math.hypot(dx, dz) || 1; P.vel.set(dx / l * 9, 6, dz / l * 9); P.pos.y += .05; P.ground = null; P.dash = 0; }
     }
-    for (const b of buttons) if (b.visible && b.position.distanceTo(V(P.pos.x, P.pos.y + .8, P.pos.z)) < 1.05) { b.visible = false; P.got++; showHud(); }
+    for (const b of buttons) if (b.visible && b.position.distanceTo(V(P.pos.x, P.pos.y + .8, P.pos.z)) < 1.05) { b.visible = false; P.got++; showHud(); sfx.coin(); }
     if (star.position.distanceTo(V(P.pos.x, P.pos.y + .9, P.pos.z)) < 1.6) {
-      P.won = true; P.wonAt = clock;
+      P.won = true; sfx.win(); P.wonAt = clock;
       msg.innerHTML = `<b>Yıldıza ulaştın!</b>${P.got} / ${buttons.length} düğme · ${Math.floor(P.time)} sn<br>Yeniden oynamak için dokun.`; msg.hidden = false;
     }
     P.step += Math.hypot(P.vel.x, P.vel.z) * dt;
@@ -272,7 +287,7 @@ function step(dt) {
   for (const mb of marbles) { const x = mb.x + Math.sin(clock * mb.v / mb.span * 2) * mb.span / 2; mb.mesh.rotation.z -= (x - mb.mesh.position.x) / .55; mb.mesh.position.x = x; }
   buttons.forEach((b, i) => b.rotation.y = Math.sin(clock * 1.4 + i) * 1.1);
   star.rotation.y = clock * 1.5; star.position.y = 9.3 + Math.sin(clock * 2) * .15;
-  steam.forEach((m, i) => { const k = (clock * .25 + i / steam.length) % 1; m.position.set(8 + Math.sin(k * 7 + i) * .5 * k, 2.8 + k * 3.6, 4 + Math.cos(k * 5 + i * 2) * .4 * k); m.scale.setScalar(.5 + k * 1.6); m.material.opacity = .4 * Math.sin(k * Math.PI); });
+  steam.forEach((m, i) => { const k = (clock * .25 + i / steam.length) % 1; m.position.set(8 + Math.sin(k * 7 + i) * .5 * k, 2.8 + k * 3.6, 4 + Math.cos(k * 5 + i * 2) * .4 * k); m.scale.setScalar(.5 + k * 1.6); m.material.opacity = .2 * Math.sin(k * Math.PI); });
   follow(dt);
 }
 // kamera: omuz üstü takip; araya nesne girerse yaklaşır
@@ -283,12 +298,13 @@ function follow(dt) {
   look.lerp(V(P.pos.x, P.pos.y + 1.4, P.pos.z), Math.min(1, dt * 9));
   const dir = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   let dist = 9;
-  for (let d = 1.5; d < 9; d += .25) { const p = look.clone().addScaledVector(dir, d); if (solids.some(s => p.x > s.min.x - .2 && p.x < s.max.x + .2 && p.y > s.min.y - .2 && p.y < s.max.y + .2 && p.z > s.min.z - .2 && p.z < s.max.z + .2) || p.z < -12) { dist = Math.max(2.5, d - .3); break; } }
+  for (let d = 1.5; d < 9; d += .25) { const p = look.clone().addScaledVector(dir, d); if (solids.some(s => !s.push && s.max.y - s.min.y > .5 && p.x > s.min.x - .2 && p.x < s.max.x + .2 && p.y > s.min.y - .2 && p.y < s.max.y + .2 && p.z > s.min.z - .2 && p.z < s.max.z + .2) || p.z < -12) { dist = Math.max(2.5, d - .3); break; } }
   camera.position.copy(look).addScaledVector(dir, dist); camera.lookAt(look);
   sun.position.set(P.pos.x - 9, P.pos.y + 20, P.pos.z + 12); sun.target.position.copy(P.pos);
 }
 reset();
 let last = performance.now();
-renderer.setAnimationLoop(now => { const dt = Math.min(.1, (now - last) / 1000); last = now; if (document.hidden || window.G.manual) return; for (let left = dt; left > 1e-4; left -= 1 / 60) step(Math.min(1 / 60, left)); renderer.render(scene, camera); });
+renderer.setAnimationLoop(now => { const dt = Math.min(.1, (now - last) / 1000); last = now; if (document.hidden || window.G.manual) return; for (let left = dt; left > 1e-4; left -= 1 / 60) step(Math.min(1 / 60, left)); fx.pace(dt); fx.render(); });
 // test kancası
-window.G = { camera, scene, P, axis, input, buttons, renderer, step, get liftX() { return lift.mesh.position.x; }, draw: () => renderer.render(scene, camera), setYaw: v => { yaw = v; idle = 0; }, start, manual: false };
+const fx = post(renderer, scene, camera);
+window.G = { toys, solids, camera, scene, P, axis, input, buttons, renderer, step, get liftX() { return lift.mesh.position.x; }, draw: () => fx.render(), setYaw: v => { yaw = v; idle = 0; }, start, manual: false };

@@ -64,4 +64,4 @@ Varsayılan atmosfer Çam Ormanı'dır; görselleri `istanbul/art/render_pine.py
 
 `game3d/` klasöründe three.js ile gerçek 3B küçük bir platform bölümü vardır. `game3d/js/main.js` değiştirildiğinde `npm install && npm run build` ile `www/game.js` yeniden üretilir. APK: `APP=game3d NAME=masa-macerasi bash scripts/build-istanbul.sh`.
 
-Sahnedeki nesneler ve kahraman Sculta ile modellenir (`game3d/models/build.mjs`), yüzey dokuları `game3d/js/materials.js` içinde kodla çizilir. Modeller değiştiğinde `game3d` içinde `npm run models && npm run build`.
+Sahnedeki nesneler ve kahraman Sculta ile modellenir (`game3d/models/build.mjs`), yüzey dokuları `game3d/js/materials.js` içinde kodla çizilir. Işık, parıltı ve renk düzeni `js/fx.js`, etkileşimli oyuncaklar `js/toys.js`, üretilen sesler `js/sound.js` içindedir. Modeller değiştiğinde `game3d` içinde `npm run models && npm run build`.

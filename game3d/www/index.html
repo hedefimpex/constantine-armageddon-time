@@ -5,22 +5,22 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#2b1d14;touch-action:none;user-select:none;-webkit-user-select:none;font-family:sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#1a0d0688 100%)}
 #stick{position:fixed;left:max(34px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;border:2px solid #ffffff70;background:radial-gradient(circle,#0b162825 0 55%,#0b162855);touch-action:none}
 #knob{position:absolute;left:39px;top:39px;width:62px;height:62px;border-radius:50%;pointer-events:none;opacity:.75;background:radial-gradient(circle at 38% 32%,#fff,#b9c2ce 45%,#4a566a);box-shadow:0 5px 10px #0009}
 button{position:fixed;border-radius:50%;border:2px solid #ffe2b0cc;background:radial-gradient(circle at 50% 30%,#7b443499,#32162299);color:#fff0cf;font:bold 13px sans-serif;touch-action:none;-webkit-tap-highlight-color:transparent}
 button.on{background:#f39a2bee;transform:scale(.94)}
 #jump{right:max(28px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));width:84px;height:84px}
 #dash{right:calc(max(28px,env(safe-area-inset-right)) + 96px);bottom:max(26px,env(safe-area-inset-bottom));width:66px;height:66px}
+#use{right:max(34px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 100px);width:70px;height:70px;border-color:#9fe8ff;background:radial-gradient(circle at 50% 30%,#2f7ac6cc,#16305acc)}
+#use[hidden]{display:none}
 #hud{position:fixed;left:50%;top:8px;transform:translateX(-50%);background:#2b1d14d0;color:#fff0cf;border:2px solid #e7b980;border-radius:16px;padding:4px 18px;font-weight:bold;font-size:14px;white-space:nowrap}
 #msg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#2b1d14ea;color:#fff0cf;border:2px solid #e7b980;border-radius:14px;padding:12px 24px;text-align:center;font-size:13px;width:max-content;max-width:80vw}
 #msg b{display:block;font-size:22px;margin-bottom:4px}
 #msg[hidden]{display:none}
 </style></head><body>
-<div id="vig"></div>
 <div id="hud"></div>
 <div id="stick" aria-label="Analog yön kolu"><div id="knob"></div></div>
-<button id="dash">ATIL</button><button id="jump">ZIPLA</button>
+<button id="use" hidden>KULLAN</button><button id="dash">ATIL</button><button id="jump">ZIPLA</button>
 <div id="msg"></div>
 <script src="game.js"></script>
 </body></html>

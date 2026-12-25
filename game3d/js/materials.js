@@ -110,6 +110,23 @@ export function materials(env) {
     shoe: std("#6a2f22", "leather", 4, .8, { roughness: .42 }),
     sole: std("#d9cdb6", "grainy", 4, .8),
     flame: std("#f2a01e", "paper", 2, .3),
+    lacquerblack: gloss("#1c1a24", "paint", 1, .1, { roughness: .2 }),
+    duckie: gloss("#ffcc1f", "paint", 1.5, .1, { roughness: .28 }),
+    wings: gloss("#f2b400", "paint", 1.5, .2),
+    beak: gloss("#f2701d", "paint", 2, .1),
+    blue: gloss("#2b62c4", "paint", 1, .15),
+    green: gloss("#2f8a4a", "paint", 1.2, .2),
+    mint: gloss("#57b8a4", "paint", 1.2, .15),
+    key: gloss("#ffffff", "paint", 1.2, .12),
+    glow: std("#ffe9b0", "paint", 1, 0),
+    terra: std("#c0663f", "grainy", 2.4, .9, { roughness: .85 }),
+    soil: std("#3a2417", "grainy", 3, 2, { roughness: 1 }),
+    leafgreen: std("#3f9148", "leather", 2, .7, { roughness: .55, side: THREE.DoubleSide }),
+    leafvein: std("#8cc46a", "paint", 2, .1),
+    ocean: gloss("#2b7fb8", "paint", 1, .3, { roughness: .35 }),
+    wax: new THREE.MeshPhysicalMaterial({ color: "#f3e2c0", roughness: .45, emissive: "#3a2008", ...get("paint", 2, .2), map: null }),
+    fire: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.6, .5), toneMapped: true }),
+    label: gloss("#d83a34", "paint", 2, .1, { roughness: .45 }),
   };
   ["#a23b3b", "#2f5f8f", "#d08a2c", "#57803a", "#6c4a8c", "#2c7c7c", "#57803a"].forEach((c, i) => M["cloth" + i] = std(c, "weave", 2.6, .9, { roughness: .7 }));
   ["#c24a3a", "#3a7ac2", "#3a9a5a", "#c2913a"].forEach((c, i) => M["paint" + i] = gloss(c, "paint", 1, .5, { roughness: .4, clearcoat: .6 }));
@@ -136,8 +153,9 @@ export function label(w, h, text, { color = "#2a2118" } = {}) {
   return new THREE.MeshStandardMaterial({ map: texture(c), transparent: true, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 });
 }
 export const skyTex = () => texture(canvas(512, (g, s) => {
-  const sky = g.createLinearGradient(0, 0, 0, s); sky.addColorStop(0, "#6fa8e8"); sky.addColorStop(1, "#dcefff"); fill(g, s, sky);
-  for (let i = 0; i < 90; i++) { const x = (i % 3) * 190 + rnd() * 130, y = 80 + (i % 3) * 90 + rnd() * 50, r = 18 + rnd() * 36, grad = g.createRadialGradient(x, y, 0, x, y, r); grad.addColorStop(0, "rgba(255,255,255,.55)"); grad.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = grad; g.fillRect(x - r, y - r, r * 2, r * 2); }
-  for (let i = 0; i < 46; i++) { g.fillStyle = `hsl(${95 + rnd() * 35},30%,${30 + rnd() * 18}%)`; g.beginPath(); g.arc(rnd() * s, s - 10 - rnd() * 40, 22 + rnd() * 34, 0, 7); g.fill(); }
+  const sky = g.createLinearGradient(0, 0, 0, s); sky.addColorStop(0, "#1b2257"); sky.addColorStop(.55, "#8a4a86"); sky.addColorStop(.85, "#ff9a56"); sky.addColorStop(1, "#ffd27a"); fill(g, s, sky);
+  g.fillStyle = "#fff"; for (let i = 0; i < 90; i++) { g.globalAlpha = .3 + rnd() * .6; g.fillRect(rnd() * s, rnd() * s * .45, 2, 2); }
+  g.globalAlpha = 1; g.fillStyle = "#fff4cf"; g.beginPath(); g.arc(s * .7, s * .22, 26, 0, 7); g.fill();
+  g.fillStyle = "#1d1330"; for (let i = 0; i < 46; i++) { g.beginPath(); g.arc(rnd() * s, s - 4 - rnd() * 30, 22 + rnd() * 34, 0, 7); g.fill(); }
 }));
 export const puffTex = () => texture(canvas(128, (g, s) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,.8)"); r.addColorStop(1, "rgba(255,255,255,0)"); fill(g, s, r); }));

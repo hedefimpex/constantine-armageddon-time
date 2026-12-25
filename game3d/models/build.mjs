@@ -311,6 +311,141 @@ emit("tail", [ // atkı ucu: düğümden arkaya
   `scarf_fringe = union([tube([(x,0.04*sin(7*1.1),-0.49),(x*1.05,0.04*sin(7*1.1),-0.57)], r=0.009, segs=6) for x in [-0.075,-0.045,-0.015,0.015,0.045,0.075]])`,
 ]);
 
+// ---------- oyuncaklar ve süsler (merkez ya da taban orijinde) ----------
+emit("domino", [ // 0.22 (x) x 0.7 (derinlik) x 1.3 (boy), merkez
+  `lacquerblack_body = ${soft(.22, .7, 1.3, .05, .03)}`,
+  `cream_line = box(0.232, 0.56, 0.035)`,
+  `_pip = sphere(0.06, segs=10, rings=6) | scale(0.35,1,1)`,
+  `cream_pips = union([_pip | move(x, y, z) for x in [-0.108, 0.108] for (y, z) in [(-0.17,0.47),(0.17,0.19),(0,0.33),(-0.17,-0.47),(0.17,-0.19),(-0.17,-0.19),(0.17,-0.47)]])`,
+]);
+emit("die", [
+  `white_body = ${soft(1.1, 1.1, 1.1, .22, .16)}`,
+  `_p = sphere(0.1, segs=12, rings=8) | scale(1,1,0.3)`,
+  `_q = 0.27`,
+  `dark_pips = union([_p | move(0,0,0.548), _p | move(_q,_q,-0.548), _p | move(-_q,-_q,-0.548), _p | rot(90,0,0) | move(-_q,-0.548,_q), _p | rot(90,0,0) | move(0,-0.548,0), _p | rot(90,0,0) | move(_q,-0.548,-_q), _p | rot(0,90,0) | move(0.548,_q,_q), _p | rot(0,90,0) | move(0.548,-_q,-_q)])`,
+]);
+emit("ball", [
+  `red_skin = sphere(0.75, segs=40, rings=28)`,
+  `_band = torus(0.742, 0.03, segs=56, rings=8)`,
+  `white_bands = union([_band | rot(90,0,0), _band | rot(90,0,90)])`,
+  `yellow_belt = torus(0.73, 0.075, segs=56, rings=10)`,
+  `blue_caps = union([cyl(0.2, 0.05, segs=28, at=(0,0,0.73)), cyl(0.2, 0.05, segs=28, at=(0,0,-0.73))])`,
+]);
+emit("duck", [ // taban 0, bakış +x
+  `_body = sphere(0.62, segs=32) | scale(1.15,0.9,0.72) | move(0,0,0.45)`,
+  `_tail = cone(0.26, 0.02, 0.5, segs=20) | rot(0,-55,0) | move(-0.68,0,0.66)`,
+  `_head = sphere(0.36, segs=32) | move(0.45,0,1.12)`,
+  `duckie_body = _body | smooth_add(_tail, 0.16) | smooth_add(_head, 0.14) | decimate(0.45)`,
+  `duckie_wings = union([sphere(0.33, segs=24) | scale(1.2,0.3,0.6) | move(-0.08, y, 0.52) for y in [-0.53,0.53]])`,
+  `beak_top = sphere(0.19, segs=24) | scale(1.15,0.9,0.38) | move(0.84,0,1.09)`,
+  `beak_low = sphere(0.14, segs=20) | scale(1.1,0.85,0.3) | move(0.81,0,0.99)`,
+  `eyewhite_eyes = union([sphere(0.085, segs=16) | move(0.7,y,1.24) for y in [-0.18,0.18]])`,
+  `eye_pupils = union([sphere(0.05, segs=14) | move(0.768,y,1.25) for y in [-0.19,0.19]])`,
+]);
+emit("drum", [ // yarıçap 1.3, boy 1.1, taban 0
+  `red_shell = cyl(1.22, 0.86, segs=48, at=(0,0,0.55))`,
+  `brass_hoops = union([torus(1.24, 0.085, segs=64, rings=12) | move(0,0,z) for z in [0.12,1.0]])`,
+  `cream_skin = cyl(1.19, 0.07, segs=48, at=(0,0,1.02))`,
+  `_rope = union([tube([(1.27*cos(i*pi/8), 1.27*sin(i*pi/8), 0.14), (1.27*cos((i+0.5)*pi/8), 1.27*sin((i+0.5)*pi/8), 0.98), (1.27*cos((i+1)*pi/8), 1.27*sin((i+1)*pi/8), 0.14)], r=0.03, segs=6) for i in [0,2,4,6,8,10,12,14]])`,
+  `cream_rope = _rope`,
+]);
+emit("key", [ // ksilofon tuşu: 0.62 x 2 x 0.2
+  `key_bar = ${soft(.62, 2, .2, .2, .07)}`,
+  `steel_pins = union([sphere(0.085, segs=14) | scale(1,1,0.55) | move(0,y,0.1) for y in [-0.66,0.66]])`,
+]);
+emit("xyframe", [ // 8 tuş, aralık 0.72
+  `wood_rails = union([box(5.9, 0.24, 0.2, at=(0,y,0.1)) for y in [-0.64,0.64]])`,
+  `wood_ends = union([ ${at(soft(.24, 1.7, .26, .08, .05), -2.98, 0, .13)}, ${at(soft(.24, 1.7, .26, .08, .05), 2.98, 0, .13)} ])`,
+]);
+emit("clock", [ // taban 0, yüz -y
+  `mint_body = cyl(1.0, 0.62, axis=y, segs=56, at=(0,0,1.25))`,
+  `brass_bezel = torus(0.9, 0.09, segs=64, rings=12) | rot(90,0,0) | move(0,-0.32,1.25)`,
+  `cream_face = cyl(0.86, 0.04, axis=y, segs=56, at=(0,-0.32,1.25))`,
+  `dark_ticks = union([box(0.04, 0.02, 0.14 if i % 3 == 0 else 0.07, at=(0,0,0.7)) | rot(0,i*30,0) | move(0,-0.345,1.25) for i in range(12)])`,
+  `dark_hour = box(0.075, 0.025, 0.46, at=(0,0,0.18)) | rot(0,-55,0) | move(0,-0.36,1.25)`,
+  `dark_minute = box(0.05, 0.025, 0.66, at=(0,0,0.27)) | rot(0,62,0) | move(0,-0.38,1.25)`,
+  `red_pin = sphere(0.075, segs=16) | move(0,-0.39,1.25)`,
+  `brass_bells = union([sphere(0.4, segs=32) | cut(box(1,1,1), at=(0,0,-0.45)) | rot(0,a,0) | move(x,0,2.2) for (x,a) in [(-0.62,-28),(0.62,28)]])`,
+  `steel_hammer = union([cyl(0.04, 0.42, at=(0,0,2.38)), sphere(0.11, segs=16, at=(0,0,2.62))])`,
+  `steel_legs = union([tube([(x*0.6,0,0.6),(x*0.95,0,0.02)], r=0.085, segs=12) for x in [-1,1]])`,
+]);
+emit("loco", [ // uzunluk x, taban 0
+  `green_boiler = cyl(0.48, 1.2, axis=x, segs=40, at=(0.3,0,0.82))`,
+  `green_cab = ${at(soft(.8, 1.05, 1.0, .1, .05), -.62, 0, 1.02)}`,
+  `red_roof = ${at(soft(1.0, 1.2, .16, .12, .05), -.62, 0, 1.6)}`,
+  `iron_base = ${at(soft(2.15, .9, .2, .06, .04), -.02, 0, .42)}`,
+  `brass_bands = union([torus(0.49, 0.035, segs=48, rings=8) | rot(0,90,0) | move(x,0,0.82) for x in [-0.14,0.34,0.8]])`,
+  `dark_door = cyl(0.36, 0.07, axis=x, segs=36, at=(0.93,0,0.82))`,
+  `brass_lamp = sphere(0.14, segs=20, at=(1.0,0,1.12))`,
+  `dark_chimney = revolve([(0,0),(0.13,0),(0.11,0.34),(0.2,0.5),(0.19,0.55),(0,0.55)], segs=28) | move(0.62,0,1.22)`,
+  `brass_dome = sphere(0.2, segs=24) | scale(1,1,1.2) | move(0.14,0,1.27)`,
+  `dark_windows = union([box(0.42, 0.03, 0.36, at=(-0.62,y,1.18)) for y in [-0.525,0.525]])`,
+  `red_wheels = union([torus(0.25, 0.07, segs=32, rings=10) | rot(90,0,0) | move(x,y,0.32) for x in [-0.68,0.06,0.72] for y in [-0.52,0.52]])`,
+  `steel_hubs = union([cyl(0.09, 0.14, axis="y", segs=16, at=(x,y,0.32)) for x in [-0.68,0.06,0.72] for y in [-0.53,0.53]])`,
+  `red_cowcatcher = extrude2d([(1.05,0.08),(1.45,0.08),(1.05,0.46)], -0.42, 0.42, plane="xz")`,
+]);
+emit("wagon", [
+  `iron_base = ${at(soft(1.5, .9, .16, .06, .04), 0, 0, .42)}`,
+  `red_tub = ${soft(1.42, .98, .52, .09, .04)} | cut(${soft(1.24, .8, .5, .06, .02)}, at=(0,0,0.1)) | move(0,0,0.76)`,
+  `brass_trim = extrude2d(${rr(1.46, 1.02, .1)}, 0.99, 1.04, holes=[${rr(1.26, .82, .06)}])`,
+  `dark_wheels = union([torus(0.23, 0.065, segs=28, rings=10) | rot(90,0,0) | move(x,y,0.3) for x in [-0.46,0.46] for y in [-0.52,0.52]])`,
+  `steel_hubs = union([cyl(0.08, 0.13, axis="y", segs=14, at=(x,y,0.3)) for x in [-0.46,0.46] for y in [-0.53,0.53]])`,
+  `iron_hitch = box(0.4, 0.14, 0.09, at=(0.9,0,0.42))`,
+]);
+emit("track", [ // yarıçap 3
+  `steel_rails = union([torus(r, 0.05, segs=128, rings=8) | move(0,0,0.11) for r in [2.56,3.44]])`,
+  `_tie = box(1.2, 0.26, 0.07)`,
+  `wood_ties = union([_tie | move(3,0,0.04) | rot(0,0,i*7.5) for i in range(48)])`,
+]);
+emit("lever", [
+  `iron_base = ${at(soft(.9, .7, .3, .14, .08), 0, 0, .15)}`,
+  `steel_rod = tube([(0,0,0.25),(0.32,0,1.05)], r=0.065, segs=14)`,
+  `red_grip = sphere(0.17, segs=20, at=(0.35,0,1.12))`,
+]);
+emit("pot", [ // taban 0
+  `terra_body = revolve([(0,0),(0.72,0),(0.8,0.06),(1.02,1.35),(1.16,1.38),(1.17,1.6),(1.05,1.63),(0.96,1.58),(0.9,1.36),(0,1.36)], segs=48)`,
+  `soil_top = sphere(0.9, segs=32) | scale(1,1,0.12) | move(0,0,1.4)`,
+  `_stone = icosphere(0.1, subdiv=1)`,
+  `soil_stones = union([_stone | move(0.55*cos(i*2.1)*(0.5+0.1*(i%5)), 0.55*sin(i*2.1)*(0.5+0.1*(i%5)), 1.5) for i in range(9)])`,
+]);
+emit("leaf", [ // sap orijinde, +x yönünde yukarı kıvrılır
+  `leafgreen_blade = sheet([[(u*1.9, v*0.5*sin(pi*(0.06+0.9*u))*(1-0.25*u), 1.5*u - 0.9*u*u + 0.1*v*v) for v in [-1,-0.66,-0.33,0,0.33,0.66,1]] for u in [i/12 for i in range(13)]], t=0.02)`,
+  `leafvein_mid = tube([(u*1.9, 0, 1.5*u - 0.9*u*u + 0.014) for u in [i/12 for i in range(12)]], r=0.022, segs=6)`,
+]);
+emit("globe", [ // taban 0
+  `walnut_stand = revolve([(0,0),(0.9,0),(0.92,0.12),(0.5,0.24),(0.16,0.4),(0.12,0.8),(0,0.8)], segs=40)`,
+  `ocean_sphere = sphere(1.15, segs=40, rings=30) | move(0,0,2.0)`,
+  `brass_meridian = arc_tube(center=(0,0,2.0), rx=1.26, rz=1.26, start=-100, end=110, r=0.055) | add(cyl(0.07, 0.35, at=(0,0,0.82)))`,
+  `_land = icosphere(0.3, subdiv=2) | scale(1,1,0.35)`,
+  `leafgreen_lands = union([_land | scale(0.7+0.12*(i%5), 0.55+0.1*(i%3), 0.5) | move(0,0,1.125) | rot(35 + (i*47)%115, 0, i*83) | move(0,0,2.0) for i in range(16)])`,
+]);
+emit("candle", [
+  `brass_holder = revolve([(0,0),(0.85,0),(0.92,0.1),(0.82,0.16),(0.4,0.14),(0.42,0.34),(0,0.34)], segs=48)`,
+  `wax_body = revolve([(0,0.3),(0.36,0.3),(0.35,1.9),(0.3,1.98),(0.2,1.92),(0,1.9)], segs=40)`,
+  `wax_drips = union([tube([(0.34*cos(a),0.34*sin(a),1.9),(0.385*cos(a),0.385*sin(a),1.5 - 0.1*a)], r=0.05, segs=8) | add(sphere(0.07, segs=10, at=(0.385*cos(a),0.385*sin(a),1.5 - 0.1*a))) for a in [0.4,2.1,3.0,4.6]])`,
+  `dark_wick = cyl(0.025, 0.22, at=(0,0,2.0))`,
+]);
+emit("flame", [`fire_body = revolve([(0,0),(0.09,0.05),(0.13,0.18),(0.09,0.34),(0.03,0.5),(0,0.56)], segs=24)`]);
+emit("scissors", [
+  `steel_blades = union([extrude2d([(0,0.02),(3.0,0.0),(3.05,0.06),(0.2,0.34),(-0.1,0.2)], 0.06, 0.12) | rot(0,0,9), extrude2d([(0,-0.02),(3.0,0.0),(3.05,-0.06),(0.2,-0.34),(-0.1,-0.2)], 0.0, 0.06) | rot(0,0,-9)])`,
+  `steel_screw = cyl(0.11, 0.2, segs=20, at=(0.12,0,0.09))`,
+  `red_grips = union([torus(0.48, 0.12, segs=40, rings=12) | scale(1.25,0.95,0.7) | move(-1.25,y,0.08) for y in [-0.62,0.62]])`,
+  `steel_necks = union([tube([(-0.02,y*0.1,z),(-0.75,y*0.4,z)], r=0.075, segs=10) for (y,z) in [(1,0.06),(-1,0.1)]])`,
+]);
+emit("tube", [ // boya tüpü, x ekseni
+  `steel_body = loft([(-1.1, ${rr(.06, .72, .02)}), (-0.6, ${rr(.3, .66, .14)}), (0.5, ${rr(.52, .56, .25)}), (0.72, ${rr(.3, .3, .14)})]) | rot(0,90,0) | move(0,0,0.28)`,
+  `label_band = loft([(-0.35, ${rr(.395, .655, .18)}), (0.25, ${rr(.505, .59, .24)})]) | rot(0,90,0) | move(0,0,0.28)`,
+  `white_neck = cyl(0.12, 0.2, axis=x, segs=20, at=(0.8,0,0.28))`,
+  `label_cap = cyl(0.19, 0.28, axis=x, segs=10, at=(1.02,0,0.28))`,
+]);
+emit("clip", [
+  `steel_wire = tube([(0.15,-0.1,0.03),(-0.45,-0.1,0.03),(-0.55,0,0.03),(-0.45,0.1,0.03),(0.5,0.1,0.03),(0.66,-0.03,0.03),(0.5,-0.19,0.03),(-0.55,-0.19,0.03),(-0.74,0,0.03),(-0.55,0.19,0.03),(0.3,0.19,0.03)], r=0.027, segs=8)`,
+]);
+emit("bulb", [
+  `dark_socket = cyl(0.09, 0.17, segs=12, at=(0,0,0.14))`,
+  `glow_glass = sphere(0.13, segs=14, rings=10) | scale(1,1,1.35) | move(0,0,-0.08)`,
+]);
+
 if (!only) {
   const names = readdirSync(dir).filter(f => f.endsWith(".glb")).map(f => f.slice(0, -4)).sort();
   writeFileSync(dir + "index.js", names.map(x => `import ${x} from "./${x}.glb";`).join("\n") + `\nexport default { ${names.join(", ")} };\n`);
