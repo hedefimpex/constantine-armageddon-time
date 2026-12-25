@@ -3,3 +3,5 @@
 *.keystore
 .env
 __pycache__/
+.claude/skills/*/scripts/config.json
+acestep_output/
