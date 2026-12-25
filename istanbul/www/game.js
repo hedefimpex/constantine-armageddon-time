@@ -2,7 +2,7 @@
 const canvas = document.getElementById("c"), ctx = canvas.getContext("2d"), msg = document.getElementById("msg");
 const H = Art.H, FLOOR = 190;
 const BACK = 171, FRONT = 212; // yürünebilir derinlik şeridi (ayakların ekran y'si)
-let W = 468, shade;
+let W = 270, VH = 585, Y0 = 215, shade; // dik ekran: VH görünen yükseklik, Y0 sahnenin üstündeki boşluk
 
 // Fotoğraf katmanları. s: birim/piksel, row→y: görselin hangi satırı ekranda nereye oturur,
 // r0-r1: görselin dolu satırları, f: kaydırma katsayısı.
@@ -19,7 +19,7 @@ const layers = [
   photo("shore", .5, .275, 339, 166, 0, 345),
   photo("trees", .7, .24, 393, 167, 200, 400)];
 const ground = photo("ground", 1, .265, 575, 170, 500, 756);
-const front = photo("front", 1.6, 216 / 448, 0, 0, 0, 448);
+const front = photo("front_tall", 1.6, 216 / 448, 896, 216, 0, 896);
 // 3B modelden render edilmiş karakter ve nesneler (art/render_sprites.py)
 const load = name => Object.assign(new Image(), { src: `img/${name}.webp` });
 const hero = load("hero"), simitImg = load("simit"), crateImg = load("crate"), gullImg = load("gull");
@@ -28,13 +28,15 @@ Promise.all([...[sky, ...layers, ground, front].map(l => l.img), hero, simitImg,
 
 // Ekran çözünürlüğünde çiz (S25 FE: 2340x1080); oyun koordinatları 216 birim yükseklikte.
 function resize() {
-  const h = Math.min(1080, Math.round(innerHeight * devicePixelRatio));
-  const w = Math.round(h * innerWidth / innerHeight);
-  canvas.width = w; canvas.height = h; W = w * H / h;
-  Art.setScale(h / H);
-  shade = Art.make(W, H); // köşe gölgesi bir kez üretilir
+  // S25 FE dik: 1080x2340 piksel, 270 birim genişlik (birim başına 4 piksel)
+  const w = Math.min(1080, Math.round(innerWidth * devicePixelRatio));
+  const h = Math.round(w * innerHeight / innerWidth);
+  canvas.width = w; canvas.height = h; VH = h * W / w;
+  Y0 = Math.max(0, Math.round(VH * .7 - H)); // yolun altı kontrollere kalır
+  Art.setScale(w / W);
+  shade = Art.make(W, VH); // köşe gölgesi bir kez üretilir
   const v = shade.getContext("2d");
-  v.fillStyle = Art.rad(v, W / 2, H / 2, W * .66, "#0000", "#0000", "#0a142860"); v.fillRect(0, 0, W, H);
+  v.fillStyle = Art.rad(v, W / 2, VH / 2, VH * .62, "#0000", "#0000", "#0a142866"); v.fillRect(0, 0, W, VH);
 }
 addEventListener("resize", resize); resize();
 
@@ -186,7 +188,7 @@ function drawItem(i, t) {
   if (jungle()) {
     if (i.t === "simit") Jungle.drawSpore(ctx, x, y, t, i);
     else if (i.t === "box") Jungle.drawTrap(ctx, x, y, t, i, i.x - s.x);
-    else Jungle.drawHanging(ctx, x, y, t, i);
+    else Jungle.drawHanging(ctx, x, y, t, i, -Y0);
   } else if (i.t === "simit") {
     const cy = y - 8 + Math.sin(t * 4 + i.x) * 1.5;
     oval(ctx, x, cy, 16, 16, rad(ctx, x, cy, 16, "#ffe98a88", "#ffd05a00"));
@@ -199,28 +201,50 @@ function drawItem(i, t) {
   }
 }
 
+// Yolun altı: zemin dokusunun alt bandı aşağı doğru tekrarlanır ve koyulaşır.
+function underground(g) {
+  const bottom = VH - Y0, band = 34, src = band / g.s, sy = g.img.height - src - 2, P = g.img.width * g.s;
+  const x0 = -((s.cam % P) + P) % P;
+  for (let n = 0, y = 217; y < bottom; y += band, n++) {
+    ctx.save(); ctx.translate(0, n % 2 ? y : y + band); ctx.scale(1, n % 2 ? 1 : -1); // sırayla aynalanır: dikiş olmaz
+    for (let x = x0; x < W; x += P) ctx.drawImage(g.img, 0, sy, g.img.width, src, x, 0, P + .3, band + .3);
+    ctx.restore();
+  }
+  const deep = jungle() ? ["#0d0a0600", "#0d0a06d8", "#0d0a06fa", "#0d0a06ff"] : ["#0a060800", "#0a060866", "#0a0608aa", "#0a0608cc"];
+  ctx.fillStyle = lin(ctx, 0, 214, 0, bottom, ...deep); ctx.fillRect(0, 214, W, bottom - 214);
+}
+
 function shadow(x, d, w) {
   oval(ctx, x - s.cam - 2, d - .5, w * .65, 2.8, "#2a0c1c66");
 }
 
 function render(t) {
-  ctx.setTransform(canvas.height / H, 0, 0, canvas.height / H, 0, 0);
+  const k = canvas.width / W, top = -Y0;
+  ctx.setTransform(k, 0, 0, k, 0, Y0 * k); // oyun koordinatları (0..216) ekranın ortasında
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.imageSmoothingQuality = "medium";
-  if (jungle()) Jungle.background(ctx, W, t, s.cam, zoomed, tile);
+  if (jungle()) Jungle.background(ctx, W, t, s.cam, zoomed, tile, top);
   else {
-    ctx.drawImage(sky.img, 0, 0, W, H);
+    // gökyüzü tüm üst alanı doldurur; güneş görünsün diye fotoğraf sağ kısmından kırpılır
+    ctx.drawImage(sky.img, 640, 0, 700, 672, 0, top, W, H - top);
+    ctx.save(); ctx.translate(0, top * .72); tile(layers[0], s.cam * .02 + t * 5 + 200); ctx.restore();
+    ctx.save(); ctx.translate(0, top * .36); tile(layers[0], s.cam * .025 + t * 2 + 60); ctx.restore();
+    for (let i = 0; i < 4; i++) { // uzaktan geçen martılar
+      const x = (i * 97 + t * (9 + i * 3)) % (W + 60) - 30, w = 16 - i * 2;
+      ctx.drawImage(gullImg, (Math.floor(t * 5 + i) & 1) * 256, 0, 256, 224, W - x, top * (.62 - i * .09) + 20, w, w * .875);
+    }
     layers.forEach((l, n) => zoomed(l.f, () => tile(l, s.cam * l.f + (n === 0 ? t * 3 : 0))));
   }
   zoomed(1, () => {
-    tile(jungle() ? Jungle.ground : ground, s.cam);
+    const g = jungle() ? Jungle.ground : ground;
+    underground(g); tile(g, s.cam);
     for (const i of s.items) shadow(i.x, i.d, i.t === "box" ? 20 : 12);
     shadow(s.x, s.d, 17);
     // Öndeki (büyük d) sonra çizilir: karakter nesnelerin önünden ve arkasından geçer.
     const order = [...s.items.map(i => [i.d, () => drawItem(i, t)]), [s.d, () => drawHero(keys.duck && s.y >= 0)]];
     for (const [, draw] of order.sort((a, b) => a[0] - b[0])) draw();
   });
-  if (jungle()) Jungle.foreground(ctx, W, t, s.cam, zoomed, tile);
+  if (jungle()) Jungle.foreground(ctx, W, t, s.cam, zoomed, tile, top);
   else {
     // güneşte süzülen toz zerreleri
     for (let i = 0; i < 26; i++) {
@@ -229,7 +253,8 @@ function render(t) {
     }
     zoomed(1.6, () => tile(front, s.cam * 1.6));
   }
-  ctx.drawImage(shade, 0, 0, W, H);
+  ctx.drawImage(shade, 0, top, W, VH);
+  ctx.translate(0, top + 24); // puan tablosu ekranın en üstünde, kamera deliğinin altında
   box(ctx, W / 2 - 84, 5, 168, 17, 8, lin(ctx, 0, 5, 0, 22, "#fff0cc", "#e7b980"), "#4e2c22", 1.6);
   ctx.textAlign = "center"; ctx.font = "bold 10px serif";
   ctx.fillStyle = "#b3402b"; ctx.fillText(`${"♥".repeat(s.hp)}${"♡".repeat(3 - s.hp)}`, W / 2 - 52, 17);

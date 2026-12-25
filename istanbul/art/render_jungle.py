@@ -3,7 +3,7 @@ Kullanım: python3.11 render_jungle.py <çıktı_klasörü>   (pip: bpy==5.0.1 p
 Birim: 1 Blender birimi = oyunda 1 birim (ekran 216 birim yüksek). x sağa, z yukarı."""
 import bpy, bmesh, math, random, sys, os
 from mathutils import Vector, Matrix, noise
-from PIL import Image, ImageFilter
+from PIL import Image, ImageChops, ImageFilter
 
 OUT = sys.argv[-1]; TMP = os.path.join(OUT, "_tmp"); os.makedirs(TMP, exist_ok=True)
 ONLY = os.environ.get("ONLY")
@@ -45,6 +45,8 @@ def mesh(name, verts, faces, m, smooth=True):
     me.update(); return me
 
 PERIOD = None
+TOP = 440      # dik ekran: uzak, orta ve ön katmanlar bu yüksekliğe kadar uzanır
+E = TOP - 216
 def put(me, loc=(0, 0, 0), rot=(0, 0, 0), sc=1, reach=80):
     """Nesneyi yerleştirir; karo kenarına yakınsa bir periyot ötede kopyasını koyar (dikişsiz tekrar)."""
     s = (sc, sc, sc) if not isinstance(sc, tuple) else sc
@@ -138,26 +140,26 @@ def far_layer():
     reset(12); PERIOD = 640; rnd = random.Random(2); M = mats(); L = leaves_for(M)
     for i in range(16):
         x = i * 40 + rnd.uniform(-12, 12); r = rnd.uniform(3, 9)
-        put(tube("t", [V(x, 0, 30), V(x + rnd.uniform(-20, 20), 0, 90), V(x + rnd.uniform(-20, 20), 0, 160), V(x + rnd.uniform(-10, 10), 0, 240)], r * 1.5, r * .7, M["bark2"], seed=i), (0, rnd.uniform(0, 60), 0))
-    scatter_canopy(rnd, L, PERIOD, 175, 225, 700, -10, 1.8); scatter_canopy(rnd, L, PERIOD, 30, 80, 800, -20, 1.7)
-    for _ in range(14): vine(rnd, rnd.uniform(0, 640), -15, 225, rnd.uniform(40, 110), M["vine"], L, .7)
-    save(render("far", 640, 216, 3.5, haze=.66, blur=1.6), "j_far")
+        put(tube("t", [V(x, 0, 30), V(x + rnd.uniform(-20, 20), 0, 90 + E * .33), V(x + rnd.uniform(-20, 20), 0, 160 + E * .66), V(x + rnd.uniform(-10, 10), 0, 240 + E)], r * 1.5, r * .7, M["bark2"], seed=i), (0, rnd.uniform(0, 60), 0))
+    scatter_canopy(rnd, L, PERIOD, TOP - 75, TOP + 5, 1100, -10, 1.8); scatter_canopy(rnd, L, PERIOD, 190, TOP - 90, 350, -5, 1.2); scatter_canopy(rnd, L, PERIOD, 30, 80, 800, -20, 1.7)
+    for _ in range(14): vine(rnd, rnd.uniform(0, 640), -15, TOP + 5, rnd.uniform(60, 250), M["vine"], L, .7)
+    save(render("far", 640, TOP, 3, haze=.66, blur=1.6), "j_far")
 
 def mid_layer():
     global PERIOD
     reset(); PERIOD = 760; rnd = random.Random(7); M = mats(); L = leaves_for(M)
     for i, x in enumerate((90, 330, 560)):  # dev gövdeler ve kemerli kökler
         r = rnd.uniform(17, 26)
-        put(tube("trunk", [V(x, 0, 25), V(x + 18, 0, 90), V(x - 22, 0, 160), V(x + 8, 0, 250)], r, r * .6, M["bark"], sides=28, seg=60, gnarl=.3, twist=2.4, seed=i), reach=140)
+        put(tube("trunk", [V(x, 0, 25), V(x + 26, 0, 90 + E * .33), V(x - 30, 0, 160 + E * .66), V(x + 8, 0, 250 + E)], r, r * .6, M["bark"], sides=28, seg=60, gnarl=.3, twist=2.4, seed=i), reach=140)
         for d, span, hgt in ((-1, 95, 92), (1, 110, 70), (-1, 55, 45), (1, 60, 115)):
             put(tube("root", [V(x, 0, hgt), V(x + d * span * .5, -18, hgt + rnd.uniform(-5, 30)), V(x + d * span, -22, hgt * .8), V(x + d * span * 1.15, -10, 25)],
                      r * .5, r * .16, M["bark"], sides=14, seg=50, gnarl=.35, twist=5, seed=i * 3 + d), reach=200)
     for i in range(5):  # gövdelere dolanan dev sarmaşıklar
         x = rnd.uniform(0, 760)
-        put(tube("liana", [V(x, -30, 235), V(x + 60, -45, 60), V(x + 130, -30, 90), V(x + 190, -20, 240)], 4.5, 3, M["vine"], sides=10, seg=60, gnarl=.2, twist=9, seed=i), reach=220)
-    scatter_canopy(rnd, L, PERIOD, 195, 230, 380, -45, 1.7); scatter_canopy(rnd, L, PERIOD, 34, 62, 500, -40, 1.5)
-    for _ in range(16): vine(rnd, rnd.uniform(0, 760), -48, 222, rnd.uniform(30, 85), M["vine"], L, 1.0)
-    save(render("mid", 760, 216, 4, haze=.3), "j_mid")
+        put(tube("liana", [V(x, -30, TOP + 20), V(x + 60, -45, 60), V(x + 130, -30, 90), V(x + 190, -20, TOP + 25)], 4.5, 3, M["vine"], sides=10, seg=60, gnarl=.2, twist=9, seed=i), reach=220)
+    scatter_canopy(rnd, L, PERIOD, TOP - 55, TOP + 5, 800, -45, 1.7); scatter_canopy(rnd, L, PERIOD, 34, 62, 500, -40, 1.5)
+    for _ in range(16): vine(rnd, rnd.uniform(0, 760), -48, TOP, rnd.uniform(50, 220), M["vine"], L, 1.0)
+    save(render("mid", 760, TOP, 3, haze=.3), "j_mid")
 
 def mushroom(M, x, y, z, s, rnd):
     put(tube("ms", [V(0, 0, 0), V(.6, 0, 3), V(.2, 0, 6), V(0, 0, 9)], 1.4, 1, M["stem"], sides=10, seg=10, gnarl=.05), (x, y, z), sc=s)
@@ -219,9 +221,12 @@ def front_layer():
         for k in range(9):
             put(rnd.choice(big), (x + rnd.uniform(-20, 20), rnd.uniform(-9, 9), -6), (rnd.uniform(-.4, .4), -rnd.uniform(.35, 2.8), 0), rnd.uniform(.6, 1.0))
     for i, x in enumerate((230, 760)):  # ekranı kesen dev kök
-        put(tube("froot", [V(x, 0, -20), V(x - 24, 0, 70), V(x + 30, 0, 140), V(x - 6, 0, 250)], 13, 8, M["bark"], sides=22, seg=60, gnarl=.4, twist=6, seed=i + 40))
-    scatter_canopy(rnd, big, PERIOD, 212, 232, 70, -20, .55)
-    im = render("front", 900, 216, 4, haze=.34, hazecol=(3, 22, 20), blur=2.2)
+        put(tube("froot", [V(x, 0, -20), V(x - 30, 0, 70 + E * .33), V(x + 36, 0, 140 + E * .66), V(x - 6, 0, 250 + E)], 13, 8, M["bark"], sides=22, seg=60, gnarl=.4, twist=6, seed=i + 40))
+    scatter_canopy(rnd, big, PERIOD, TOP - 12, TOP + 8, 90, -20, .65)
+    im = render("front", 900, TOP, 3, haze=.34, hazecol=(3, 22, 20), blur=2.2)
+    W, H = im.size; fade = Image.new("L", (W, H), 255)  # alt kenar yumuşasın: dik ekranda yolun altı görünür
+    for k in range(60): fade.paste(int(255 * k / 60), (0, H - 1 - k, W, H - k))
+    im.putalpha(ImageChops.multiply(im.getchannel("A"), fade))
     save(im, "j_front")
 
 # ---------------- sarmaşık (oyunda dalgalanır) ----------------

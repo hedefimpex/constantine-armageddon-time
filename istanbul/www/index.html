@@ -18,6 +18,13 @@ button.on{background:#f39a2bee;transform:scale(.94)}
 #msg{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);background:#3a1a26e6;color:#fff0cf;border:2px solid #e7b980;border-radius:14px;padding:12px 24px;text-align:center;font-size:13px}
 #msg b{display:block;font-size:22px;margin-bottom:4px}
 #msg[hidden]{display:none}
+@media (orientation:portrait){
+#stick{left:14px;bottom:max(46px,env(safe-area-inset-bottom))}
+#acts{right:12px;bottom:max(38px,env(safe-area-inset-bottom));grid-template-columns:repeat(2,66px);grid-template-rows:repeat(3,66px);gap:8px}
+[data-k=dash]{grid-area:1/2}[data-k=run]{grid-area:2/1}[data-k=duck]{grid-area:2/2}[data-k=attack]{grid-area:3/1}[data-k=jump]{grid-area:3/2}
+#theme{top:calc(max(8px,env(safe-area-inset-top)) + 66px);right:50%;transform:translateX(50%);white-space:nowrap}
+#msg{width:78vw;top:38%}
+}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="theme" role="button"></div>
