@@ -2,7 +2,7 @@
 const canvas = document.getElementById("c"), ctx = canvas.getContext("2d"), msg = document.getElementById("msg");
 const H = Art.H, FLOOR = 190;
 const BACK = 171, FRONT = 212; // yürünebilir derinlik şeridi (ayakların ekran y'si)
-let W = 270, VH = 585, Y0 = 215, shade; // dik ekran: VH görünen yükseklik, Y0 sahnenin üstündeki boşluk
+let W = 468, VH = 216, Y0 = 0, shade; // yatay ekran; VH/Y0 yalnızca sahnenin üstünde boşluk olursa farklılaşır
 
 // Fotoğraf katmanları. s: birim/piksel, row→y: görselin hangi satırı ekranda nereye oturur,
 // r0-r1: görselin dolu satırları, f: kaydırma katsayısı.
@@ -24,21 +24,20 @@ const front = photo("front_tall", 1.6, 216 / 448, 896, 216, 0, 896);
 const load = name => Object.assign(new Image(), { src: `img/${name}.webp` });
 const hero = load("hero"), simitImg = load("simit"), crateImg = load("crate"), gullImg = load("gull");
 let ready = false;
-Promise.all([...[sky, ...layers, ground, front].map(l => l.img), hero, simitImg, crateImg, gullImg, ...Jungle.images].map(i => i.decode())).then(() => { Jungle.ready(); ready = true; });
+Promise.all([...[sky, ...layers, ground, front].map(l => l.img), hero, simitImg, crateImg, gullImg, ...Jungle.images, ...Pine.images].map(i => i.decode())).then(() => { Jungle.ready(); Pine.ready(); ready = true; });
 
 // Ekran çözünürlüğünde çiz (S25 FE: 2340x1080); oyun koordinatları 216 birim yükseklikte.
 function resize() {
-  // S25 FE dik: 1080x2340 piksel, 270 birim genişlik (birim başına 4 piksel)
-  const w = Math.min(1080, Math.round(innerWidth * devicePixelRatio));
-  const h = Math.round(w * innerHeight / innerWidth);
-  canvas.width = w; canvas.height = h; VH = h * W / w;
-  Y0 = Math.max(0, Math.round(VH * .7 - H)); // yolun altı kontrollere kalır
-  Art.setScale(w / W);
+  // S25 FE yatay: 2340x1080; 216 birim yükseklik (birim başına 5 piksel)
+  const h = Math.min(1080, Math.round(innerHeight * devicePixelRatio));
+  const w = Math.round(h * innerWidth / innerHeight);
+  canvas.width = w; canvas.height = h; W = w * H / h; VH = H;
+  Art.setScale(h / H);
   shade = Art.make(W, VH); // köşe gölgesi bir kez üretilir
   const v = shade.getContext("2d");
-  v.fillStyle = Art.rad(v, W / 2, VH / 2, VH * .62, "#0000", "#0000", "#0a142866"); v.fillRect(0, 0, W, VH);
+  v.fillStyle = Art.rad(v, W / 2, VH / 2, W * .66, "#0000", "#0000", pine() ? "#1a2a0838" : "#0a142860"); // çam sahnesi daha aydınlık v.fillRect(0, 0, W, VH);
 }
-addEventListener("resize", resize); resize();
+addEventListener("resize", () => resize());
 
 const keys = {}, pressed = {};
 function setKey(k, v) {
@@ -78,18 +77,22 @@ addEventListener("keyup", e => { if (map[e.key]) setKey(map[e.key], false); });
 addEventListener("blur", () => { release(); fingers.clear(); for (const k in keys) setKey(k, false); });
 
 let best = +localStorage.getItem("best") || 0, started = false, s;
-let theme = localStorage.getItem("theme") === "city" ? "city" : "jungle";
-const jungle = () => theme === "jungle";
+const THEMES = {
+  pine: { title: "Çam Ormanı", label: "Çam", score: "KOZALAK", intro: "Altın kozalakları topla. Kütükleri VUR ile parçala ya da üstünden atla, kuşların altından eğil." },
+  jungle: { title: "Vahşi Orman", label: "Orman", score: "SPOR", intro: "Işıklı sporları topla. Et yiyen çiçekleri VUR ile kes ya da üstünden atla, sarkanların altından eğil." },
+  city: { title: "İstanbul Koşusu", label: "İstanbul", score: "SİMİT", intro: "Simitleri topla, sandıkları VUR ile kır ya da üstünden atla." },
+};
+let theme = localStorage.getItem("atmosfer"); if (!THEMES[theme]) theme = "pine";
+const jungle = () => theme === "jungle", pine = () => theme === "pine";
 const themeBtn = document.getElementById("theme");
-const intro = () => jungle() ? "Işıklı sporları topla. Et yiyen çiçekleri VUR ile kes ya da üstünden atla, sarkanların altından eğil."
-  : "Simitleri topla, sandıkları VUR ile kır ya da üstünden atla.";
 function showIntro() {
-  themeBtn.textContent = jungle() ? "Atmosfer: Orman ⇄" : "Atmosfer: İstanbul ⇄";
-  msg.innerHTML = `<b>${jungle() ? "Vahşi Orman" : "İstanbul Koşusu"}</b>${intro()}<br>Analog kolla yürü. Başlamak için bir tuşa bas.`; msg.hidden = false;
+  resize();
+  themeBtn.textContent = `Atmosfer: ${THEMES[theme].label} ⇄`;
+  msg.innerHTML = `<b>${THEMES[theme].title}</b>${THEMES[theme].intro}<br>Analog kolla yürü. Başlamak için bir tuşa bas.`; msg.hidden = false;
 }
 themeBtn.addEventListener("pointerdown", e => {
   e.stopPropagation();
-  theme = jungle() ? "city" : "jungle"; localStorage.setItem("theme", theme);
+  const names = Object.keys(THEMES); theme = names[(names.indexOf(theme) + 1) % names.length]; localStorage.setItem("atmosfer", theme);
   release(); reset(); started = false; showIntro();
 });
 
@@ -137,7 +140,7 @@ function update(dt) {
     if (i.t === "gull" && !jungle()) i.x -= 28 * dt; // sarkan kapan yerinde durur
     const dx = i.x - s.x, near = Math.abs(i.d - s.d) < 8;
     if (near && i.t !== "simit" && s.attack > 0 && dx * s.face > -4 && dx * s.face < 30 && i.y > top - 8 && i.y - 14 < s.y) { i.gone = true; s.score += 5; continue; }
-    const h = i.t === "box" ? (jungle() ? 26 : 16) : 9;
+    const h = i.t === "box" ? (jungle() ? 26 : pine() ? 20 : 16) : 9;
     if (near && Math.abs(dx) < 11 && i.y > top && i.y - h < s.y) {
       if (i.t === "simit") { i.gone = true; s.score += 10; }
       else if (s.hurt <= 0) {
@@ -185,7 +188,11 @@ function drawHero(duck) {
 function drawItem(i, t) {
   const x = i.x - s.cam, y = i.d + i.y;
   if (x < -40 || x > W + 40) return;
-  if (jungle()) {
+  if (pine()) {
+    if (i.t === "simit") Pine.drawCone(ctx, x, y, t, i);
+    else if (i.t === "box") Pine.drawStump(ctx, x, y);
+    else Pine.drawFlyer(ctx, x, y, t, i);
+  } else if (jungle()) {
     if (i.t === "simit") Jungle.drawSpore(ctx, x, y, t, i);
     else if (i.t === "box") Jungle.drawTrap(ctx, x, y, t, i, i.x - s.x);
     else Jungle.drawHanging(ctx, x, y, t, i, -Y0);
@@ -223,28 +230,33 @@ function render(t) {
   ctx.setTransform(k, 0, 0, k, 0, Y0 * k); // oyun koordinatları (0..216) ekranın ortasında
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.imageSmoothingQuality = "medium";
-  if (jungle()) Jungle.background(ctx, W, t, s.cam, zoomed, tile, top);
+  if (pine()) Pine.background(ctx, W, t, s.cam, zoomed, tile, top);
+  else if (jungle()) Jungle.background(ctx, W, t, s.cam, zoomed, tile, top);
   else {
     // gökyüzü tüm üst alanı doldurur; güneş görünsün diye fotoğraf sağ kısmından kırpılır
-    ctx.drawImage(sky.img, 640, 0, 700, 672, 0, top, W, H - top);
-    ctx.save(); ctx.translate(0, top * .72); tile(layers[0], s.cam * .02 + t * 5 + 200); ctx.restore();
-    ctx.save(); ctx.translate(0, top * .36); tile(layers[0], s.cam * .025 + t * 2 + 60); ctx.restore();
-    for (let i = 0; i < 4; i++) { // uzaktan geçen martılar
-      const x = (i * 97 + t * (9 + i * 3)) % (W + 60) - 30, w = 16 - i * 2;
-      ctx.drawImage(gullImg, (Math.floor(t * 5 + i) & 1) * 256, 0, 256, 224, W - x, top * (.62 - i * .09) + 20, w, w * .875);
+    if (top) ctx.drawImage(sky.img, 640, 0, 700, 672, 0, top, W, H - top); else ctx.drawImage(sky.img, 0, 0, W, H);
+    if (top) {
+      ctx.save(); ctx.translate(0, top * .72); tile(layers[0], s.cam * .02 + t * 5 + 200); ctx.restore();
+      ctx.save(); ctx.translate(0, top * .36); tile(layers[0], s.cam * .025 + t * 2 + 60); ctx.restore();
+      for (let i = 0; i < 4; i++) { // uzaktan geçen martılar
+        const x = (i * 97 + t * (9 + i * 3)) % (W + 60) - 30, w = 16 - i * 2;
+        ctx.drawImage(gullImg, (Math.floor(t * 5 + i) & 1) * 256, 0, 256, 224, W - x, top * (.62 - i * .09) + 20, w, w * .875);
+      }
     }
     layers.forEach((l, n) => zoomed(l.f, () => tile(l, s.cam * l.f + (n === 0 ? t * 3 : 0))));
   }
   zoomed(1, () => {
-    const g = jungle() ? Jungle.ground : ground;
-    underground(g); tile(g, s.cam);
+    const g = pine() ? Pine.ground : jungle() ? Jungle.ground : ground;
+    if (VH - Y0 > 218) underground(g);
+    tile(g, s.cam);
     for (const i of s.items) shadow(i.x, i.d, i.t === "box" ? 20 : 12);
     shadow(s.x, s.d, 17);
     // Öndeki (büyük d) sonra çizilir: karakter nesnelerin önünden ve arkasından geçer.
     const order = [...s.items.map(i => [i.d, () => drawItem(i, t)]), [s.d, () => drawHero(keys.duck && s.y >= 0)]];
     for (const [, draw] of order.sort((a, b) => a[0] - b[0])) draw();
   });
-  if (jungle()) Jungle.foreground(ctx, W, t, s.cam, zoomed, tile, top);
+  if (pine()) Pine.foreground(ctx, W, t, s.cam, zoomed, tile);
+  else if (jungle()) Jungle.foreground(ctx, W, t, s.cam, zoomed, tile, top);
   else {
     // güneşte süzülen toz zerreleri
     for (let i = 0; i < 26; i++) {
@@ -254,11 +266,11 @@ function render(t) {
     zoomed(1.6, () => tile(front, s.cam * 1.6));
   }
   ctx.drawImage(shade, 0, top, W, VH);
-  ctx.translate(0, top + 24); // puan tablosu ekranın en üstünde, kamera deliğinin altında
+  ctx.translate(0, top); // puan tablosu ekranın en üstünde
   box(ctx, W / 2 - 84, 5, 168, 17, 8, lin(ctx, 0, 5, 0, 22, "#fff0cc", "#e7b980"), "#4e2c22", 1.6);
   ctx.textAlign = "center"; ctx.font = "bold 10px serif";
   ctx.fillStyle = "#b3402b"; ctx.fillText(`${"♥".repeat(s.hp)}${"♡".repeat(3 - s.hp)}`, W / 2 - 52, 17);
-  ctx.fillStyle = "#4e2c22"; ctx.fillText(`${jungle() ? "SPOR" : "SİMİT"} PUANI ${s.score}`, W / 2 + 20, 17);
+  ctx.fillStyle = "#4e2c22"; ctx.fillText(`${THEMES[theme].score} PUANI ${s.score}`, W / 2 + 20, 17);
 }
 
 let last = performance.now(), clock = 0;
