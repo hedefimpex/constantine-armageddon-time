@@ -2,7 +2,7 @@
   "name": "masa-macerasi",
   "private": true,
   "scripts": {
-    "build": "esbuild js/main.js --bundle --minify --format=iife --outfile=www/game.js"
+    "build": "esbuild js/main.js --bundle --minify --format=iife --loader:.glb=binary --outfile=www/game.js"
   },
   "dependencies": {
     "esbuild": "^0.28.2",

@@ -1,6 +1,9 @@
-// Masa Macerası: minik kahraman, dev çalışma masası. three.js, tümü kodla modellenir.
+// Masa Macerası: minik kahraman, dev çalışma masası. three.js; düğme ve müzik kutusu Sculta ile (models/), gerisi burada kodla.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import buttonGlb from "../models/button.glb";
+import musicboxGlb from "../models/musicbox.glb";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -46,6 +49,11 @@ const rbox = (w, h, d, mat, r = .12) => new THREE.Mesh(new RoundedBoxGeometry(w,
 const cyl = (r, h, mat, seg = 32, r2 = r) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), mat);
 const ball = (r, mat) => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat);
 const block = (x, y, z, w, h, d, mat, r) => { add(rbox(w, h, d, mat, r), x, y, z); return solid(x, y, z, w, h, d); };
+
+// Sculta modelleri: GLB'den yalnızca geometri alınır, malzeme oyundan (parça adına göre)
+const model = (bytes, parent, mats) => new GLTFLoader().parse(bytes.slice().buffer, "", gltf => {
+  for (const m of gltf.scene.children.slice()) { m.material = mats(m.name); m.castShadow = m.receiveShadow = true; parent.add(m); }
+});
 
 // masa, duvar, zemin
 block(10, -.6, 0, 48, 1.2, 24, new THREE.MeshStandardMaterial({ map: woodTex("#a8713f", "#4a2a12", 2), roughness: .55 }), .3);
@@ -136,15 +144,19 @@ const marbles = [[1, 2.5, 6, 2.4, "#4fc3f7"], [23, 3, 5, 3.1, "#ff7eb6"], [-3, 8
 for (const m of marbles) add(new THREE.Mesh(new THREE.TorusGeometry(.33, .08, 8, 24), clay("#fff")), 0, 0, 0, m.mesh).castShadow = false;
 
 // müzik kutusu (hedef) ve altın yıldız
-block(36, 7.3, -8.5, 2.2, 1, 2.2, new THREE.MeshPhysicalMaterial({ color: "#8e2f5a", roughness: .3, clearcoat: 1 }), .2);
+const box = new THREE.Group(); box.position.set(36, 7.3, -8.5); scene.add(box);
+const lacquer = new THREE.MeshPhysicalMaterial({ color: "#8e2f5a", roughness: .3, clearcoat: 1 }), brass = metal("#d9a93c");
+const boxMats = { body: lacquer, lid: lacquer, trim: brass, crank: brass, mirror: new THREE.MeshStandardMaterial({ color: "#cfe6ff", metalness: .9, roughness: .08 }) };
+model(musicboxGlb, box, name => boxMats[name]);
+solid(36, 7.3, -8.5, 2.2, 1, 2.2); solid(36, 8.75, -9.7, 2.16, 2, .18); // gövde ve açık kapak
 const starShape = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, r = i % 2 ? .38 : .85; starShape[i ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); }
 const star = add(new THREE.Mesh(new THREE.ExtrudeGeometry(starShape, { depth: .2, bevelSize: .08, bevelThickness: .08 }), new THREE.MeshStandardMaterial({ color: "#ffd34d", metalness: .7, roughness: .25, emissive: "#6a4600" })), 36, 9.3, -8.5);
 
 // toplanacak altın düğmeler
 const gold = new THREE.MeshStandardMaterial({ color: "#ffcb45", metalness: .75, roughness: .25, emissive: "#5a3a00" });
 const buttons = [[-6, .8, 1], [-1, 1.7, -1], [2.6, 2.6, -2], [5.6, 3.5, -2], [10, 3.5, -2], [14.2, 3.5, -2], [8, .8, 7.5], [19.5, 4.8, -1], [23, 6.4, -6], [20, 7.3, -10], [30, 7.3, -7.5], [34.5, 7.6, -8.5]].map(([x, y, z]) => {
-  const g = new THREE.Group(); add(cyl(.38, .12, gold, 28), 0, 0, 0, g).rotation.x = Math.PI / 2; add(new THREE.Mesh(new THREE.TorusGeometry(.38, .07, 10, 28), gold), 0, 0, 0, g);
-  for (const s of [-1, 1]) add(ball(.07, clay("#7a4a10")), s * .11, 0, .07, g);
+  const g = new THREE.Group(), face = new THREE.Group(); face.rotation.x = Math.PI / 2; g.add(face);
+  model(buttonGlb, face, () => gold);
   g.position.set(x, y, z); scene.add(g); return g;
 });
 

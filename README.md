@@ -63,3 +63,5 @@ Varsayılan atmosfer Çam Ormanı'dır; görselleri `istanbul/art/render_pine.py
 ## Masa Macerası (3B)
 
 `game3d/` klasöründe three.js ile gerçek 3B küçük bir platform bölümü vardır. `game3d/js/main.js` değiştirildiğinde `npm install && npm run build` ile `www/game.js` yeniden üretilir. APK: `APP=game3d NAME=masa-macerasi bash scripts/build-istanbul.sh`.
+
+Altın düğme ve müzik kutusu Sculta ile modellenir (`game3d/models/*.sculta`). Yeniden üretmek için `game3d` içinde: `npx -y -p sculta-3d@0.5.1 sculta eval models/button.sculta --strict --scene --out models/button.glb` (müzik kutusu için `musicbox`).
