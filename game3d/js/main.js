@@ -1,9 +1,9 @@
-// Masa Macerası: minik kahraman, dev çalışma masası. three.js; düğme ve müzik kutusu Sculta ile (models/), gerisi burada kodla.
+// Masa Macerası: minik kahraman, dev çalışma masası. three.js; nesneler ve kahraman Sculta ile (models/build.mjs), yüzey dokuları burada.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import buttonGlb from "../models/button.glb";
-import musicboxGlb from "../models/musicbox.glb";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import GLB from "../models/out/index.js";
+import { materials, boxUV, skyTex, puffTex, label } from "./materials.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -25,21 +25,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
 scene.add(sun, sun.target);
 
-// ---------- dokular ve malzemeler ----------
-let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-function canvasTex(size, draw, rep = 1) {
-  const c = document.createElement("canvas"); c.width = c.height = size; draw(c.getContext("2d"), size);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; return t;
-}
-const grain = canvasTex(256, (g, s) => { g.fillStyle = "#808080"; g.fillRect(0, 0, s, s); for (let i = 0; i < 5000; i++) { const v = 60 + rnd() * 140 | 0; g.fillStyle = `rgba(${v},${v},${v},.5)`; g.beginPath(); g.arc(rnd() * s, rnd() * s, 1 + rnd() * 3, 0, 7); g.fill(); } }, 2);
-grain.colorSpace = THREE.NoColorSpace;
-const woodTex = (base, dark, rep) => canvasTex(512, (g, s) => {
-  g.fillStyle = base; g.fillRect(0, 0, s, s);
-  for (let i = 0; i < 170; i++) { const y = rnd() * s; g.strokeStyle = dark; g.globalAlpha = .08 + rnd() * .22; g.lineWidth = 1 + rnd() * 4; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * .3, y + rnd() * 16 - 8, s * .7, y + rnd() * 16 - 8, s, y); g.stroke(); }
-  g.globalAlpha = .5; g.fillStyle = dark; for (let k = 0; k < 4; k++) g.fillRect(0, k * s / 4, s, 2);
-}, rep);
-const clay = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: .82, bumpMap: grain, bumpScale: .8, ...extra });
-const metal = color => new THREE.MeshStandardMaterial({ color, roughness: .28, metalness: .85 });
+const MAT = materials(scene.environment, renderer);
 
 // ---------- sahne ve çarpışma ----------
 const solids = []; // {min, max} eksen hizalı kutular; move() olanlar oyuncuyu taşır
@@ -48,135 +34,141 @@ const solid = (x, y, z, w, h, d, extra = {}) => { const s = { min: V(x - w / 2, 
 const rbox = (w, h, d, mat, r = .12) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat);
 const cyl = (r, h, mat, seg = 32, r2 = r) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), mat);
 const ball = (r, mat) => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat);
-const block = (x, y, z, w, h, d, mat, r) => { add(rbox(w, h, d, mat, r), x, y, z); return solid(x, y, z, w, h, d); };
-
-// Sculta modelleri: GLB'den yalnızca geometri alınır, malzeme oyundan (parça adına göre)
-const model = (bytes, parent, mats) => new GLTFLoader().parse(bytes.slice().buffer, "", gltf => {
-  for (const m of gltf.scene.children.slice()) { m.material = mats(m.name); m.castShadow = m.receiveShadow = true; parent.add(m); }
-});
+// ---------- Sculta modelleri ----------
+// GLB'den yalnızca geometri alınır; parça adının "_" öncesi malzemeyi seçer
+function parseGlb(bytes) {
+  const b = bytes.slice().buffer, dv = new DataView(b), n = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))), bin = 28 + n, out = {};
+  const read = i => {
+    const a = j.accessors[i], v = j.bufferViews[a.bufferView], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType], k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+    const start = bin + (v.byteOffset || 0) + (a.byteOffset || 0), step = v.byteStride || k * T.BYTES_PER_ELEMENT, res = new T(a.count * k);
+    for (let e = 0; e < a.count; e++) res.set(new T(b, start + e * step, k), e * k);
+    return new THREE.BufferAttribute(res, k);
+  };
+  const walk = (i, parent) => {
+    const node = j.nodes[i], m = new THREE.Matrix4();
+    if (node.matrix) m.fromArray(node.matrix); else m.compose(V(...node.translation || []), new THREE.Quaternion(...node.rotation || []), V(...node.scale || [1, 1, 1]));
+    m.premultiply(parent);
+    if (node.mesh !== undefined) for (const p of j.meshes[node.mesh].primitives) {
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", read(p.attributes.POSITION)); g.setAttribute("normal", read(p.attributes.NORMAL)); g.setIndex(read(p.indices));
+      const key = node.name.split("_")[0], flat = g.toNonIndexed(); flat.applyMatrix4(m); (out[key] ||= []).push(flat);
+    }
+    for (const c of node.children || []) walk(c, m);
+  };
+  for (const i of j.scenes[j.scene || 0].nodes) walk(i, new THREE.Matrix4());
+  return Object.entries(out).map(([key, list]) => [key, boxUV(mergeGeometries(list))]);
+}
+const cache = {};
+const still = new THREE.Group(); // kımıldamayan her şey; sonda malzemeye göre birleştirilir
+function model(name, x = 0, y = 0, z = 0, parent = still, swap = {}) {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+  for (const [key, geo] of cache[name] ||= parseGlb(GLB[name])) {
+    const mat = swap[key] || MAT[key]; if (!mat) throw new Error(`malzeme yok: ${name}/${key}`);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+  }
+  return g;
+}
+const slab = (w, h, d, mat, x, y, z, r = .12) => add(new THREE.Mesh(boxUV(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)).toNonIndexed()), mat), x, y, z, still);
 
 // masa, duvar, zemin
-block(10, -.6, 0, 48, 1.2, 24, new THREE.MeshStandardMaterial({ map: woodTex("#a8713f", "#4a2a12", 2), roughness: .55 }), .3);
-for (const [x, z] of [[-12, -10], [-12, 10], [32, -10], [32, 10]]) add(rbox(2, 17, 2, clay("#5a3518"), .4), x, -9.6, z);
-add(new THREE.Mesh(new THREE.PlaneGeometry(160, 80), clay("#8a6650")), 10, 10, -12.6).castShadow = false;
-add(new THREE.Mesh(new THREE.PlaneGeometry(160, 100), new THREE.MeshStandardMaterial({ map: woodTex("#6a4a34", "#2a170a", 8) })), 10, -18, 8).rotation.x = -Math.PI / 2;
-add(rbox(9, 9, .3, clay("#d8b25a"), .1), -2, 9, -12.3); // pencere
-add(new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: "#bfe3ff" })), -2, 9, -12.1).castShadow = false;
-for (const [w, h] of [[.3, 8], [8, .3]]) add(rbox(w, h, .2, clay("#d8b25a"), .05), -2, 9, -12);
+slab(48, 1.2, 24, MAT.table, 10, -.6, 0, .3); solid(10, -.6, 0, 48, 1.2, 24);
+for (const [x, z] of [[-12, -10], [-12, 10], [32, -10], [32, 10]]) model("leg", x, -9.6, z);
+add(new THREE.Mesh(boxUV(new THREE.PlaneGeometry(160, 80).toNonIndexed()), MAT.plaster), 10, 10, -12.6).castShadow = false;
+add(new THREE.Mesh(boxUV(new THREE.PlaneGeometry(160, 100).rotateX(-Math.PI / 2).toNonIndexed()), MAT.floor), 10, -18, 8).castShadow = false;
+model("window", -2, 9, -12.3);
+add(new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: skyTex() })), -2, 9, -12.25).castShadow = false;
 // kesme matı ve kâğıtlar
-add(rbox(9, .03, 7, clay("#2f6f5a"), .01), -7, .015, 3);
-for (const [x, z, a] of [[9, 6, .3], [11, 7, -.2], [25, 5, .5]]) add(rbox(4, .03, 5.4, clay("#f1ead8"), .01), x, .02 + a * .01, z).rotation.y = a;
+add(new THREE.Mesh(new THREE.BoxGeometry(9, .03, 7), MAT.cutmat), -7, .015, 3).castShadow = false;
+for (const [x, z, a] of [[9, 6, .3], [11, 7, -.2], [25, 5, .5]]) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(4, .025, 5.4), MAT.note), x, .02 + a * .01, z); m.rotation.y = a; m.castShadow = false; }
 
 // kitap merdiveni
-function book(x, y, z, w, h, d, color) {
-  add(rbox(w, h * .22, d, clay(color), .06), x, y + h * .39, z); add(rbox(w, h * .22, d, clay(color), .06), x, y - h * .39, z);
-  add(rbox(w - .25, h * .6, d - .25, clay("#f3e9d2"), .03), x + .06, y, z);
-  add(rbox(.2, h, d, clay(color), .08), x - w / 2 + .1, y, z);
-  return solid(x, y, z, w, h, d);
-}
-book(-1, .45, -2, 4.2, .9, 5, "#a23b3b");
-book(2.6, .45, -2, 3.2, .9, 4.6, "#2f5f8f"); book(2.7, 1.35, -2, 2.9, .9, 4.2, "#d08a2c");
-book(5.6, .45, -2, 3, .9, 4.4, "#57803a"); book(5.5, 1.35, -2, 2.8, .9, 4, "#6c4a8c"); book(5.6, 2.25, -2, 2.9, .9, 4.2, "#2c7c7c");
+let bookNo = 0;
+function book(x, y, z, w, h, d) { model("book" + bookNo++, x, y, z); return solid(x, y, z, w, h, d); }
+book(-1, .45, -2, 4.2, .9, 5);
+book(2.6, .45, -2, 3.2, .9, 4.6); book(2.7, 1.35, -2, 2.9, .9, 4.2);
+book(5.6, .45, -2, 3, .9, 4.4); book(5.5, 1.35, -2, 2.8, .9, 4); book(5.6, 2.25, -2, 2.9, .9, 4.2);
 
 // cetvel köprü (kitaplardan küp kulesine)
-const rulerTex = canvasTex(512, (g, s) => { g.fillStyle = "#e8c464"; g.fillRect(0, 0, s, s); g.fillStyle = "#4a3510"; for (let i = 0; i <= 40; i++) g.fillRect(i * s / 40, 0, 2, i % 5 ? 70 : 140); g.font = "bold 46px sans-serif"; for (let i = 1; i < 8; i++) g.fillText(i * 5, i * s / 8 - 24, 210); });
-block(10.1, 2.58, -2, 6.4, .24, 1.3, new THREE.MeshStandardMaterial({ map: rulerTex, roughness: .4 }), .05);
+model("ruler", 10.1, 2.58, -2); solid(10.1, 2.58, -2, 6.4, .24, 1.3);
 // harfli küpler
-function cube(x, y, z, s, color, letter) {
-  const face = canvasTex(256, (g, n) => { g.fillStyle = color; g.fillRect(0, 0, n, n); g.strokeStyle = "#f7efd9"; g.lineWidth = 16; g.strokeRect(24, 24, n - 48, n - 48); g.fillStyle = "#f7efd9"; g.font = "bold 150px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, n / 2, n / 2 + 8); });
-  return block(x, y, z, s, s, s, new THREE.MeshStandardMaterial({ map: face, roughness: .7, bumpMap: grain, bumpScale: .5 }), .18);
-}
-cube(14.2, .9, -2, 1.8, "#c24a3a", "M"); cube(14.2, 1.8 + .45, -2, .9, "#3a7ac2", "A");
-cube(16, .9, -2, 1.8, "#3a9a5a", "S"); cube(12.6, .45, 2.5, .9, "#c2913a", "A");
+[[14.2, .9, -2, 1.8], [14.2, 2.25, -2, .9], [16, .9, -2, 1.8], [12.6, .45, 2.5, .9]].forEach(([x, y, z, s], i) => { model("cube" + i, x, y, z); solid(x, y, z, s, s, s); });
+
+// baskılar (cetvel sayıları, kibrit etiketi, silgi yazısı)
+const decal = (w, h, text, o, x, y, z, parent = still, turn = 0) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2).rotateY(turn), label(w, h, text, o));
+  m.position.set(x, y, z); m.receiveShadow = true; parent.add(m); return m;
+};
+for (let i = 0; i <= 8; i++) decal(.3, .24, String(i), {}, 7.1 + i * .75, 2.702, -1.9);
 
 // silgi trambolin
 const pad = { x: 19.5, z: -1 };
-add(rbox(2.2, .5, 1.5, clay("#e8737f"), .15), pad.x, .25, pad.z); add(rbox(.9, .54, 1.54, clay("#3f66b0"), .1), pad.x + .72, .25, pad.z);
+model("eraser", pad.x, .25, pad.z);
+decal(1.2, .36, "SİLGİ", { color: "#f4ecd4" }, pad.x + .53, .517, pad.z, still, Math.PI / 2);
 solid(pad.x, .25, pad.z, 2.2, .5, 1.5, { bounce: 19 });
 
 // raflar
-const shelfMat = new THREE.MeshStandardMaterial({ map: woodTex("#c08a52", "#5a3518", 1), roughness: .6 });
-function shelf(x, y, w) {
-  block(x, y - .25, -8.5, w, .5, 8, shelfMat, .12);
-  for (const s of [-1, 1]) add(rbox(.35, .35, 7, metal("#4a4a52"), .08), x + s * (w / 2 - .8), y - 1.3, -9).rotation.x = -.28;
-}
-shelf(22, 5.6, 9); shelf(36, 6.8, 6);
-block(20, 6.05, -10, 1.2, .9, 2.4, clay("#57803a"), .1);
+function shelf(name, x, y, w) { model(name, x, y - .25, -8.5); solid(x, y - .25, -8.5, w, .5, 8); }
+shelf("shelfA", 22, 5.6, 9); shelf("shelfB", 36, 6.8, 6);
+book(20, 6.05, -10, 1.2, .9, 2.4);
 // kibrit kutusu: raflar arasında gidip gelen platform
 const lift = solid(28.5, 5.85, -7, 2.6, .5, 2.6);
-const liftMesh = add(rbox(2.6, .5, 2.6, clay("#d8473a"), .1), 28.5, 5.85, -7);
-add(rbox(1.8, .02, 1.8, clay("#f3e9d2"), .005), 0, .26, 0, liftMesh);
+const liftMesh = model("matchbox", 28.5, 5.85, -7, scene);
 lift.move = t => { const k = .5 - .5 * Math.cos(t * .9); return V(28 + k * 3.6, 5.85 + k * .7, -7.5); };
 lift.mesh = liftMesh;
+decal(1.45, .46, "KİBRİT", { color: "#3a1c10" }, 0, .267, .34, liftMesh);
 
 // dev kupa (içinden buhar tüter)
-const mugMat = new THREE.MeshPhysicalMaterial({ color: "#2e86a0", roughness: .18, clearcoat: 1 });
-add(new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [1.5, 0], [1.65, .25], [1.68, 3], [1.56, 3.08], [1.44, 3], [1.4, .5], [0, .45]].map(p => new THREE.Vector2(...p)), 40), mugMat), 8, 0, 4);
-add(new THREE.Mesh(new THREE.TorusGeometry(.8, .24, 14, 28, Math.PI), mugMat), 9.6, 1.6, 4).rotation.z = -Math.PI / 2;
-add(cyl(1.42, .05, new THREE.MeshStandardMaterial({ color: "#4a2410", roughness: .15 })), 8, 2.6, 4);
+model("mug", 8, 0, 4);
 solid(8, 1.55, 4, 2.9, 3.1, 2.9);
-const steam = Array.from({ length: 14 }, () => { const m = ball(.3, new THREE.MeshBasicMaterial({ color: "#fff6ea", transparent: true, depthWrite: false })); scene.add(m); return m; });
+const puff = puffTex();
+const steam = Array.from({ length: 14 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: "#fff6ea", transparent: true, depthWrite: false })); scene.add(m); return m; });
 
 // kalemlik ve kalemler
-add(cyl(1.3, 2.6, clay("#6c4a8c")), -11, 1.3, -6); solid(-11, 1.3, -6, 2.3, 2.6, 2.3);
-function pencil(len, color) {
-  const g = new THREE.Group(), body = add(cyl(.22, len, clay(color), 6), 0, 0, 0, g);
-  add(cyl(.22, .55, clay("#e2b27a"), 6, .05), 0, len / 2 + .27, 0, g); add(ball(.07, clay("#222")), 0, len / 2 + .54, 0, g);
-  add(cyl(.23, .3, metal("#c8ccd2"), 16), 0, -len / 2 - .15, 0, g); add(cyl(.22, .3, clay("#e8737f"), 16), 0, -len / 2 - .45, 0, g); body.castShadow = true;
-  scene.add(g); return g;
-}
-["#d8473a", "#f0b429", "#3a7ac2", "#57a05a", "#e8737f"].forEach((c, i) => { const p = pencil(3.4, c); p.position.set(-11 + (i - 2) * .36, 3.6, -6 + (i % 2) * .5 - .25); p.rotation.set((i % 2 - .5) * .3, 0, (i - 2) * -.14); });
-for (const [x, z, c, a] of [[-4, 5, "#f0b429", .25], [23, 4.5, "#3a7ac2", -.4]]) { const p = pencil(5, c); p.position.set(x, .2, z); p.rotation.set(0, a, Math.PI / 2); }
+model("cup", -11, 1.3, -6); solid(-11, 1.3, -6, 2.3, 2.6, 2.3);
+for (let i = 0; i < 5; i++) model("pencil" + i, -11 + (i - 2) * .27, 3.6, -6 + (i % 2) * .5 - .25).rotation.set((i % 2 - .5) * .3, i * .9, (i - 2) * -.09);
+for (const [i, x, z, a] of [[5, -4, 5, .25], [6, 23, 4.5, -.4]]) model("pencil" + i, x, .2, z).rotation.set(0, a, Math.PI / 2);
 solid(-4, .2, 5, 5, .4, .7); solid(23, .2, 4.5, 4.8, .4, 1.2);
 
 // masa lambası
-const lampMat = new THREE.MeshPhysicalMaterial({ color: "#e0a92a", roughness: .25, clearcoat: .8 });
-add(cyl(1.8, .4, lampMat, 40, 1.5), 11, .2, -9); solid(11, .2, -9, 3, .4, 3);
-add(cyl(.18, 7, metal("#d8d8de"), 16), 10.2, 3.8, -9).rotation.z = .2;
-add(cyl(.18, 5, metal("#d8d8de"), 16), 7.9, 8.9, -8.4).rotation.z = 1.1;
-const head = add(new THREE.Mesh(new THREE.ConeGeometry(1.8, 2, 32, 1, true), lampMat), 5.6, 9.6, -7.4); head.rotation.z = -.35; lampMat.side = THREE.DoubleSide;
-add(ball(.55, new THREE.MeshBasicMaterial({ color: "#fff1c4" })), 5.4, 9, -7.4).castShadow = false;
+model("lamp", 11, 0, -9); solid(11, .2, -9, 3, .4, 3);
 const bulb = new THREE.PointLight("#ffd28a", 60, 22, 2); bulb.position.set(5.3, 8.4, -7); scene.add(bulb);
 
 // yuvarlanan bilyeler (çarparsa geri iter)
-const marbles = [[1, 2.5, 6, 2.4, "#4fc3f7"], [23, 3, 5, 3.1, "#ff7eb6"], [-3, 8, 7, 1.7, "#9ccc65"]].map(([x, z, span, v, c]) => ({
-  x, z, span, v, mesh: add(ball(.55, new THREE.MeshPhysicalMaterial({ color: c, roughness: .05, clearcoat: 1, transmission: 0, metalness: .2 })), x, .55, z) }));
-for (const m of marbles) add(new THREE.Mesh(new THREE.TorusGeometry(.33, .08, 8, 24), clay("#fff")), 0, 0, 0, m.mesh).castShadow = false;
+const marbles = [[1, 2.5, 6, 2.4, "#1f8fd0"], [23, 3, 5, 3.1, "#d63b84"], [-3, 8, 7, 1.7, "#5fa02c"]].map(([x, z, span, v, c]) => {
+  const glass = MAT.glass.clone(); glass.color.set(c);
+  return { x, z, span, v, mesh: model("marble", x, .55, z, scene, { glass }) };
+});
 
 // müzik kutusu (hedef) ve altın yıldız
-const box = new THREE.Group(); box.position.set(36, 7.3, -8.5); scene.add(box);
-const lacquer = new THREE.MeshPhysicalMaterial({ color: "#8e2f5a", roughness: .3, clearcoat: 1 }), brass = metal("#d9a93c");
-const boxMats = { body: lacquer, lid: lacquer, trim: brass, crank: brass, mirror: new THREE.MeshStandardMaterial({ color: "#cfe6ff", metalness: .9, roughness: .08 }) };
-model(musicboxGlb, box, name => boxMats[name]);
+model("musicbox", 36, 7.3, -8.5);
 solid(36, 7.3, -8.5, 2.2, 1, 2.2); solid(36, 8.75, -9.7, 2.16, 2, .18); // gövde ve açık kapak
-const starShape = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, r = i % 2 ? .38 : .85; starShape[i ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); }
-const star = add(new THREE.Mesh(new THREE.ExtrudeGeometry(starShape, { depth: .2, bevelSize: .08, bevelThickness: .08 }), new THREE.MeshStandardMaterial({ color: "#ffd34d", metalness: .7, roughness: .25, emissive: "#6a4600" })), 36, 9.3, -8.5);
+const star = model("star", 36, 9.3, -8.5, scene);
 
 // toplanacak altın düğmeler
-const gold = new THREE.MeshStandardMaterial({ color: "#ffcb45", metalness: .75, roughness: .25, emissive: "#5a3a00" });
 const buttons = [[-6, .8, 1], [-1, 1.7, -1], [2.6, 2.6, -2], [5.6, 3.5, -2], [10, 3.5, -2], [14.2, 3.5, -2], [8, .8, 7.5], [19.5, 4.8, -1], [23, 6.4, -6], [20, 7.3, -10], [30, 7.3, -7.5], [34.5, 7.6, -8.5]].map(([x, y, z]) => {
-  const g = new THREE.Group(), face = new THREE.Group(); face.rotation.x = Math.PI / 2; g.add(face);
-  model(buttonGlb, face, () => gold);
+  const g = new THREE.Group(); model("button", 0, 0, 0, g).rotation.x = Math.PI / 2;
   g.position.set(x, y, z); scene.add(g); return g;
 });
 
+// duran nesneleri malzeme ve bölgeye göre tek çizimde birleştir
+{
+  still.updateMatrixWorld(true);
+  const groups = new Map();
+  still.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld), key = o.material.uuid + Math.floor(o.getWorldPosition(V()).x / 14);
+    (groups.get(key) || groups.set(key, { mat: o.material, list: [] }).get(key)).list.push(g);
+  });
+  for (const { mat, list } of groups.values()) add(new THREE.Mesh(mergeGeometries(list), mat), 0, 0, 0);
+}
+
 // ---------- kahraman ----------
 const hero = new THREE.Group(), rig = new THREE.Group(); scene.add(hero); hero.add(rig);
-const M = { skin: clay("#e8ab7c"), shirt: clay("#23807f"), jeans: clay("#34528a"), cap: clay("#b23a34"), scarf: clay("#f0852c"), pack: clay("#8a6036"), hair: clay("#4a2f1c"), shoe: clay("#54291f"), eye: new THREE.MeshStandardMaterial({ color: "#14141a", roughness: .15 }) };
-const part = (geo, mat, x, y, z, p = rig) => add(new THREE.Mesh(geo, mat), x, y, z, p);
-const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14), sph = r => new THREE.SphereGeometry(r, 24, 18);
-part(cap(.27, .22), M.shirt, 0, .78, 0);
-const legs = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .15, .55, 0); rig.add(g); part(cap(.12, .24), M.jeans, 0, -.22, 0, g); part(sph(.14), M.shoe, 0, -.43, .05, g).scale.set(1, .75, 1.35); return g; });
-const arms = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .33, .95, 0); g.rotation.z = s * .25; rig.add(g); part(cap(.085, .24), M.shirt, 0, -.2, 0, g); part(sph(.09), M.skin, 0, -.42, 0, g); return g; });
-part(sph(.34), M.skin, 0, 1.38, 0);
-part(sph(.35), M.hair, 0, 1.43, -.07).scale.set(1, .92, 1);
-part(new THREE.SphereGeometry(.365, 24, 12, 0, 6.283, 0, 1.35), M.cap, 0, 1.47, -.01);
-part(sph(.2), M.cap, 0, 1.57, .32).scale.set(1.1, .22, 1);
-for (const s of [-1, 1]) part(sph(.048), M.eye, s * .12, 1.4, .31);
-part(sph(.055), M.skin, 0, 1.3, .34);
-part(new THREE.TorusGeometry(.23, .085, 10, 24), M.scarf, 0, 1.08, 0).rotation.x = Math.PI / 2;
-const tail = part(cap(.07, .42), M.scarf, -.12, 1.02, -.36);
-part(new RoundedBoxGeometry(.42, .5, .24, 3, .1), M.pack, 0, .8, -.33);
+const pivot = (x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); rig.add(g); return g; };
+model("torso", 0, .55, 0, rig);
+model("head", 0, 1.38, 0, rig);
+const legs = [-1, 1].map(s => { const g = pivot(s * .15, .55); model("leg_hero", 0, 0, 0, g); return g; });
+const arms = [-1, 1].map(s => { const g = pivot(s * .33, .95); g.rotation.z = s * .25; model("arm_hero", 0, 0, 0, g).scale.x = s; return g; });
+const tail = model("tail", -.1, 1.1, -.22, rig);
 
 // ---------- giriş ----------
 const axis = { x: 0, y: 0, id: null }, keys = {}, input = { jump: false, dash: false };
@@ -278,9 +270,9 @@ function step(dt) {
   rig.position.y = P.ground ? Math.abs(Math.cos(P.step * 3.4)) * .07 * run : 0;
   hero.position.copy(P.pos); hero.rotation.y = P.face;
   for (const mb of marbles) { const x = mb.x + Math.sin(clock * mb.v / mb.span * 2) * mb.span / 2; mb.mesh.rotation.z -= (x - mb.mesh.position.x) / .55; mb.mesh.position.x = x; }
-  buttons.forEach((b, i) => b.rotation.y = clock * 2 + i);
+  buttons.forEach((b, i) => b.rotation.y = Math.sin(clock * 1.4 + i) * 1.1);
   star.rotation.y = clock * 1.5; star.position.y = 9.3 + Math.sin(clock * 2) * .15;
-  steam.forEach((m, i) => { const k = (clock * .25 + i / steam.length) % 1; m.position.set(8 + Math.sin(k * 7 + i) * .5 * k, 2.8 + k * 3.6, 4 + Math.cos(k * 5 + i * 2) * .4 * k); m.scale.setScalar(.5 + k * 1.8); m.material.opacity = .16 * Math.sin(k * Math.PI); });
+  steam.forEach((m, i) => { const k = (clock * .25 + i / steam.length) % 1; m.position.set(8 + Math.sin(k * 7 + i) * .5 * k, 2.8 + k * 3.6, 4 + Math.cos(k * 5 + i * 2) * .4 * k); m.scale.setScalar(.5 + k * 1.6); m.material.opacity = .4 * Math.sin(k * Math.PI); });
   follow(dt);
 }
 // kamera: omuz üstü takip; araya nesne girerse yaklaşır
@@ -299,4 +291,4 @@ reset();
 let last = performance.now();
 renderer.setAnimationLoop(now => { const dt = Math.min(.1, (now - last) / 1000); last = now; if (document.hidden || window.G.manual) return; for (let left = dt; left > 1e-4; left -= 1 / 60) step(Math.min(1 / 60, left)); renderer.render(scene, camera); });
 // test kancası
-window.G = { P, axis, input, buttons, renderer, step, get liftX() { return lift.mesh.position.x; }, draw: () => renderer.render(scene, camera), setYaw: v => { yaw = v; idle = 0; }, start, manual: false };
+window.G = { camera, scene, P, axis, input, buttons, renderer, step, get liftX() { return lift.mesh.position.x; }, draw: () => renderer.render(scene, camera), setYaw: v => { yaw = v; idle = 0; }, start, manual: false };

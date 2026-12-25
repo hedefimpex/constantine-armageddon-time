@@ -2,10 +2,14 @@
   "name": "masa-macerasi",
   "private": true,
   "scripts": {
+    "models": "node models/build.mjs",
     "build": "esbuild js/main.js --bundle --minify --format=iife --loader:.glb=binary --outfile=www/game.js"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
     "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "sculta-3d": "^0.5.1"
   }
 }
