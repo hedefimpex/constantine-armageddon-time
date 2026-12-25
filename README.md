@@ -51,3 +51,5 @@ HTTPS sağlık denetimi başarılı olduğunda Android uygulamasında **Birlikte
 `istanbul/` klasöründe yatay ekranlı, paralaks katmanlı ikinci bir oyun bulunur. `ANDROID_HOME` ayarlıyken `bash scripts/build-istanbul.sh` komutu `build/istanbul-kosusu.apk` dosyasını üretir. Güncellemelerde aynı imzayı korumak için `KEYSTORE` ile kalıcı bir anahtar dosyası verin.
 
 Karakter ve nesne görselleri `istanbul/art/render_sprites.py` ile modellenip render edilir (`pip install bpy==5.0.1 pillow`, Python 3.11). Çıktıları `istanbul/www/img/` klasörüne kopyalayın.
+
+İkinci atmosfer (Vahşi Orman) görselleri `istanbul/art/render_jungle.py` ile üretilir. Oyunda sağ üstteki düğme iki atmosfer arasında geçiş yapar.
