@@ -2,8 +2,23 @@
   "mcpServers": {
     "blender": {
       "command": "uvx",
-      "args": ["mcp-for-blender==2.7.0"],
-      "env": { "DISABLE_TELEMETRY": "true" }
+      "args": [
+        "mcp-for-blender==2.7.0"
+      ],
+      "env": {
+        "DISABLE_TELEMETRY": "true"
+      }
+    },
+    "sculta": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "sculta-3d@0.5.1",
+        "sculta-mcp",
+        "--root",
+        "."
+      ]
     }
   }
 }
