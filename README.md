@@ -59,3 +59,7 @@ Varsayılan atmosfer Çam Ormanı'dır; görselleri `istanbul/art/render_pine.py
 ## Açık Dünya
 
 `openworld/` klasöründe kuşbakışı, serbest dolaşımlı ayrı bir oyun vardır (paralaks yok). Derlemek için: `APP=openworld NAME=acik-dunya bash scripts/build-istanbul.sh`. Görseller `openworld/art/render_world.py` ile üretilir; betik ayrıca `meta.json` (çapa noktaları) yazar, içeriği `openworld/www/meta.js` dosyasına `META` olarak konur.
+
+## Masa Macerası (3B)
+
+`game3d/` klasöründe three.js ile gerçek 3B küçük bir platform bölümü vardır. `game3d/js/main.js` değiştirildiğinde `npm install && npm run build` ile `www/game.js` yeniden üretilir. APK: `APP=game3d NAME=masa-macerasi bash scripts/build-istanbul.sh`.
