@@ -8,7 +8,9 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_jungle as J  # ortak yardımcılar: malzeme, tüp, döşenebilir yerleştirme, render
 
-J.OUT = OUT = sys.argv[-1]; J.TMP = os.path.join(OUT, "_tmp"); os.makedirs(J.TMP, exist_ok=True)
+MAIN = __name__ == "__main__"  # başka betik yalnızca yardımcıları alabilsin
+J.OUT = OUT = sys.argv[-1]; J.TMP = os.path.join(OUT, "_tmp")
+if MAIN: os.makedirs(J.TMP, exist_ok=True)
 ONLY = os.environ.get("ONLY")
 V = J.V; put = J.put; mesh = J.mesh; tube = J.tube; render = J.render; save = J.save
 HAZE = (168, 190, 108)  # oyundaki fon gradyanının ufuk rengi
@@ -119,7 +121,7 @@ def bushes(rnd, x, y, z, r, M):
         put(blob(rnd, r * k, M["moss2" if k < 1 else "moss"], .8, .2, 2.4), (x + dx * r, y + rnd.uniform(-4, 4), z + dz * r), reach=80)
 
 def layer(name, P, res, build, **kw):
-    if ONLY and name not in ONLY: return
+    if not MAIN or (ONLY and name not in ONLY): return
     reset(); J.PERIOD = P; rnd = random.Random(sum(map(ord, name))); M = mats()
     build(rnd, M)
     save(render(name, P, 216, res, hazecol=HAZE, **kw), "p_" + name)
@@ -149,7 +151,7 @@ layer("mid", 760, 4, mid, haze=.3, blur=1.3)
 layer("near", 900, 4, near, haze=.05)
 
 # ---------------- zemin: yosunlu üst yüzey, sarkan yosun dudağı, toprak kesiti ----------------
-if not ONLY or "ground" in ONLY:
+if MAIN and (not ONLY or "ground" in ONLY):
     reset(28); J.PERIOD = P = 384; rnd = random.Random(31); M = mats()
     wave = lambda x, a, b, c: a * math.sin(x / P * math.tau * 3 + c) + b * math.sin(x / P * math.tau * 8 + c * 2)
     def band(name, top, bot, y, m, bulge):
@@ -216,7 +218,7 @@ def bird(flap):
         put(blob(rnd, 6.5, M["pine2"], .34, .02), (2.5, -7.5, 4.5 if flap else -2), (0, -.75 if flap else .55, 0))
     return build
 
-if not ONLY or "sprites" in ONLY:
+if MAIN and (not ONLY or "sprites" in ONLY):
     save(sprite("stump", 48, 36, 7, stump, (0, 14)), "p_stump")
     save(sprite("cone", 24, 24, 9, cone, (0, 9)), "p_cone")
     sheet = Image.new("RGBA", (2 * 280, 224))

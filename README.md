@@ -55,3 +55,7 @@ Karakter ve nesne görselleri `istanbul/art/render_sprites.py` ile modellenip re
 İkinci atmosfer (Vahşi Orman) görselleri `istanbul/art/render_jungle.py` ile üretilir. Oyunda sağ üstteki düğme iki atmosfer arasında geçiş yapar.
 
 Varsayılan atmosfer Çam Ormanı'dır; görselleri `istanbul/art/render_pine.py` ile üretilir.
+
+## Açık Dünya
+
+`openworld/` klasöründe kuşbakışı, serbest dolaşımlı ayrı bir oyun vardır (paralaks yok). Derlemek için: `APP=openworld NAME=acik-dunya bash scripts/build-istanbul.sh`. Görseller `openworld/art/render_world.py` ile üretilir; betik ayrıca `meta.json` (çapa noktaları) yazar, içeriği `openworld/www/meta.js` dosyasına `META` olarak konur.
