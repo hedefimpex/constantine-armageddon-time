@@ -36,7 +36,7 @@ const solid = (x, y, z, w, h, d, extra = {}) => { const s = { min: V(x - w / 2, 
 const rbox = (w, h, d, mat, r = .12) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), mat);
 const cyl = (r, h, mat, seg = 32, r2 = r) => new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), mat);
 const ball = (r, mat) => new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat);
-const P = { pos: V(), vel: V(), face: Math.PI / 2, ground: null, jumps: 0, dash: 0, dashCool: 0, safe: V(), got: 0, won: false, time: 0, step: 0, squash: 0 };
+const P = { pos: V(), vel: V(), face: Math.PI / 2, head: Math.PI / 2, ground: null, jumps: 0, dash: 0, dashCool: 0, safe: V(), got: 0, won: false, time: 0, step: 0, squash: 0 };
 // ---------- Sculta modelleri ----------
 // GLB'den yalnızca geometri alınır; parça adının "_" öncesi malzemeyi seçer
 function parseGlb(bytes) {
@@ -180,16 +180,11 @@ const tail = model("tail", -.1, 1.1, -.22, rig);
 
 // ---------- giriş ----------
 const axis = { x: 0, y: 0, id: null }, keys = {}, input = { jump: false, dash: false };
-const stick = document.getElementById("stick"), knob = document.getElementById("knob"), msg = document.getElementById("msg"), hud = document.getElementById("hud");
-function steer(e) {
-  const r = stick.getBoundingClientRect(), R = r.width * .34; let dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
-  const len = Math.hypot(dx, dy), k = len > R ? R / len : 1; dx *= k; dy *= k; knob.style.transform = `translate(${dx}px,${dy}px)`;
-  const m = Math.hypot(dx, dy) / R, g = m > .16 ? (m - .16) / .84 / m : 0; axis.x = dx / R * g; axis.y = dy / R * g;
-}
-const release = () => { axis.x = axis.y = 0; axis.id = null; knob.style.transform = ""; };
-stick.addEventListener("pointerdown", e => { if (axis.id !== null) return; axis.id = e.pointerId; stick.setPointerCapture(e.pointerId); steer(e); });
-stick.addEventListener("pointermove", e => { if (e.pointerId === axis.id) steer(e); });
-for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) stick.addEventListener(t, e => { if (e.pointerId === axis.id) release(); });
+let walking = null, touch = null; // YÜRÜ düğmesini tutan parmak; yön gösteren parmak
+const msg = document.getElementById("msg"), hud = document.getElementById("hud"), walkButton = document.getElementById("walk");
+const stopWalk = () => { walking = null; walkButton.classList.remove("on"); };
+walkButton.addEventListener("pointerdown", e => { walking = e.pointerId; walkButton.setPointerCapture(e.pointerId); walkButton.classList.add("on"); });
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) walkButton.addEventListener(t, e => { if (e.pointerId === walking) stopWalk(); });
 for (const n of ["jump", "dash", "use"]) {
   const b = document.getElementById(n);
   b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); input[n] = true; b.classList.add("on"); });
@@ -197,15 +192,42 @@ for (const n of ["jump", "dash", "use"]) {
 }
 addEventListener("pointerdown", wake, true); addEventListener("keydown", wake);
 const useButton = document.getElementById("use");
-// ekranın boş yerini sürükle: kamerayı döndür
-let yaw = -.35, pitch = .42, drag = null, idle = 9;
-renderer.domElement.addEventListener("pointerdown", e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
-renderer.domElement.addEventListener("pointermove", e => { if (drag?.id !== e.pointerId) return; yaw -= (e.clientX - drag.x) * .006; pitch = Math.max(.08, Math.min(1.1, pitch + (e.clientY - drag.y) * .004)); drag.x = e.clientX; drag.y = e.clientY; idle = 0; });
-for (const t of ["pointerup", "pointercancel"]) renderer.domElement.addEventListener(t, () => drag = null);
+// ekrana dokun (ya da parmağını gezdir): karakter o noktaya döner. İki parmakla sürükle: kamera döner.
+let yaw = -.35, pitch = .42, idle = 9;
+const fingers = new Map(), ray = new THREE.Raycaster(), floor = new THREE.Plane(V(0, 1, 0), 0), point = V();
+const mark = new THREE.Group(); scene.add(mark);
+{
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 1.6, 2.2), transparent: true, opacity: .8, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.28, .38, 32).rotateX(-Math.PI / 2), m); mark.add(ring); mark.visible = false;
+}
+const arrow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[0, .42], [.3, -.05], [0, .08], [-.3, -.05]].map(p => new THREE.Vector2(...p)))).rotateX(Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 1.5, 2), transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
+scene.add(arrow);
+function aim(e) {
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  floor.constant = -P.pos.y;
+  // ufkun üstüne dokunulursa ışının yatay yönü kullanılır
+  if (!ray.ray.intersectPlane(floor, point) || point.distanceTo(P.pos) > 60) point.copy(ray.ray.direction).setY(0).setLength(12).add(P.pos);
+  const dx = point.x - P.pos.x, dz = point.z - P.pos.z;
+  if (Math.hypot(dx, dz) < .25) return;
+  P.head = Math.atan2(dx, dz); mark.position.set(point.x, P.pos.y + .04, point.z); mark.visible = true; mark.userData.t = 1.2;
+}
+const canvas = renderer.domElement;
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e.clientX);
+  if (fingers.size === 1) { touch = e.pointerId; if (started) aim(e); } else touch = null;
+});
+canvas.addEventListener("pointermove", e => {
+  if (!fingers.has(e.pointerId)) return;
+  if (fingers.size > 1) { yaw -= (e.clientX - fingers.get(e.pointerId)) * .004; idle = 0; }
+  fingers.set(e.pointerId, e.clientX);
+  if (e.pointerId === touch) aim(e);
+});
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(t, e => { fingers.delete(e.pointerId); if (e.pointerId === touch) touch = null; });
 addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => { if (e.repeat) return; keys[e.key] = true; if (e.key === " ") input.jump = true; if (e.key === "z") input.dash = true; if (e.key === "e") input.use = true; start(); });
 addEventListener("keyup", e => keys[e.key] = false);
-addEventListener("blur", () => { release(); for (const k in keys) keys[k] = false; });
+addEventListener("blur", () => { stopWalk(); fingers.clear(); touch = null; for (const k in keys) keys[k] = false; });
 addEventListener("pointerdown", () => start(), true);
 
 // ---------- oyun ----------
@@ -213,10 +235,10 @@ let started = false, clock = 0;
 const RAD = .34, TALL = 1.7;
 function respawn(p) { P.pos.copy(p); P.vel.set(0, 0, 0); P.ground = null; P.dash = 0; }
 function reset() {
-  Object.assign(P, { got: 0, won: false, time: 0 }); P.safe.set(-8.5, .05, 3); respawn(P.safe); buttons.forEach(b => b.visible = !b.hidden0); toys.reset(); yaw = -.35; showHud();
+  Object.assign(P, { got: 0, won: false, time: 0 }); P.safe.set(-8.5, .05, 3); respawn(P.safe); buttons.forEach(b => b.visible = !b.hidden0); toys.reset(); yaw = -.35; P.head = P.face = Math.PI / 2; showHud();
 }
 const showHud = () => hud.textContent = `● ${P.got} / ${buttons.length}  ·  Yıldıza ulaş`;
-msg.innerHTML = `<b>Masa Macerası</b>Dev çalışma masasında altın düğmeleri topla, en yüksek raftaki yıldıza ulaş.<br>Sol kolla yürü, ekranı sürükleyip kamerayı çevir.<br>ZIPLA'ya havada tekrar basarsan çift zıplarsın. Silgi ve davul seni fırlatır.<br>Zarları it, topu tekmele, dominoları devir, KULLAN düğmesiyle eşyaları çalıştır.<br><br>Başlamak için dokun.`;
+msg.innerHTML = `<b>Masa Macerası</b>Dev çalışma masasında altın düğmeleri topla, en yüksek raftaki yıldıza ulaş.<br>Ekrana dokunarak yönünü seç, YÜRÜ düğmesini basılı tut. İki parmakla sürüklersen kamera döner.<br>ZIPLA'ya havada tekrar basarsan çift zıplarsın. Silgi ve davul seni fırlatır.<br>Zarları it, topu tekmele, dominoları devir, KULLAN düğmesiyle eşyaları çalıştır.<br><br>Başlamak için dokun.`;
 function start() { if (P.won && P.time > 0) { if (clock - P.wonAt < 1.5) return; reset(); } started = true; msg.hidden = true; }
 const hit = s => P.pos.x + RAD > s.min.x && P.pos.x - RAD < s.max.x && P.pos.z + RAD > s.min.z && P.pos.z - RAD < s.max.z && P.pos.y + TALL > s.min.y && P.pos.y < s.max.y;
 function slide(k, d) {
@@ -244,7 +266,9 @@ function step(dt) {
     P.time += dt;
     let ix = axis.x + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), iy = axis.y + (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
     const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
-    const c = Math.cos(yaw), s = Math.sin(yaw), wx = ix * c + iy * s, wz = -ix * s + iy * c; // kameraya göre yön
+    const c = Math.cos(yaw), s = Math.sin(yaw); let wx = ix * c + iy * s, wz = -ix * s + iy * c; // klavye: kameraya göre yön
+    if (m > .05) P.head = Math.atan2(wx, wz);
+    else if (walking !== null) { wx = Math.sin(P.head); wz = Math.cos(P.head); }
     P.dash -= dt; P.dashCool -= dt;
     if (input.dash && P.dashCool <= 0) { P.dash = .18; P.dashCool = .7; }
     if (P.dash > 0) { P.vel.x = Math.sin(P.face) * 17; P.vel.z = Math.cos(P.face) * 17; P.vel.y = 0; }
@@ -254,7 +278,7 @@ function step(dt) {
       P.vel.y -= 24 * dt;
     }
     if (input.jump && (P.ground || P.jumps < 2)) { if (!P.ground && P.jumps === 0) P.jumps = 1; P.jumps++; P.vel.y = P.jumps > 1 ? 8.2 : 9.2; sfx.jump(); P.ground = null; P.squash = .18; }
-    if (m > .05) { const want = Math.atan2(wx, wz); P.face += Math.atan2(Math.sin(want - P.face), Math.cos(want - P.face)) * Math.min(1, dt * 14); }
+    { const want = P.head; P.face += Math.atan2(Math.sin(want - P.face), Math.cos(want - P.face)) * Math.min(1, dt * 14); }
     slide("x", P.vel.x * dt); slide("z", P.vel.z * dt);
     const was = P.ground; P.ground = null; P.pos.y += P.vel.y * dt;
     for (const o of solids) if (hit(o)) {
@@ -294,7 +318,9 @@ function step(dt) {
 const look = V(-8, 1.4, 3);
 function follow(dt) {
   idle += dt;
-  if (idle > 2.5 && started && Math.hypot(P.vel.x, P.vel.z) > 2) { const behind = P.face + Math.PI, d = Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)); if (Math.abs(d) < 2) yaw += d * Math.min(1, dt * .5); }
+  if (idle > 1.5 && !fingers.size && Math.hypot(P.vel.x, P.vel.z) > 2) { const behind = P.face + Math.PI, d = Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)); if (Math.abs(d) < 2.6) yaw += d * Math.min(1, dt * 1.1); }
+  arrow.position.set(P.pos.x + Math.sin(P.head) * 1.05, P.pos.y + .06, P.pos.z + Math.cos(P.head) * 1.05); arrow.rotation.y = P.head; arrow.visible = started && !P.won;
+  if (mark.visible && (mark.userData.t -= dt) <= 0 && touch === null) mark.visible = false;
   look.lerp(V(P.pos.x, P.pos.y + 1.4, P.pos.z), Math.min(1, dt * 9));
   const dir = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   let dist = 9;
@@ -307,4 +333,4 @@ let last = performance.now();
 renderer.setAnimationLoop(now => { const dt = Math.min(.1, (now - last) / 1000); last = now; if (document.hidden || window.G.manual) return; for (let left = dt; left > 1e-4; left -= 1 / 60) step(Math.min(1 / 60, left)); fx.pace(dt); fx.render(); });
 // test kancası
 const fx = post(renderer, scene, camera);
-window.G = { toys, solids, camera, scene, P, axis, input, buttons, renderer, step, get liftX() { return lift.mesh.position.x; }, draw: () => fx.render(), setYaw: v => { yaw = v; idle = 0; }, start, manual: false };
+window.G = { toys, solids, camera, scene, P, axis, get walking() { return walking !== null; }, input, buttons, renderer, step, get liftX() { return lift.mesh.position.x; }, draw: () => fx.render(), setYaw: v => { yaw = v; idle = 0; }, start, manual: false };
