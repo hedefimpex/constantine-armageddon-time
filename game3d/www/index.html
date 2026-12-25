@@ -7,17 +7,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2b1d14;touch-action:n
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{position:fixed;border-radius:50%;border:2px solid #ffe2b0cc;background:radial-gradient(circle at 50% 30%,#7b443499,#32162299);color:#fff0cf;font:bold 13px sans-serif;touch-action:none;-webkit-tap-highlight-color:transparent}
 button.on{background:#f39a2bee;transform:scale(.94)}
-#walk{right:max(34px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));width:112px;height:112px;font-size:18px}
-#jump{left:max(34px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:84px;height:84px}
-#dash{left:calc(max(34px,env(safe-area-inset-left)) + 98px);bottom:max(26px,env(safe-area-inset-bottom));width:66px;height:66px}
-#use{right:max(55px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 128px);width:70px;height:70px;border-color:#9fe8ff;background:radial-gradient(circle at 50% 30%,#2f7ac6cc,#16305acc)}
+#walk{right:max(26px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:108px;height:108px;font-size:18px}
+#jump{right:max(38px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 114px);width:84px;height:84px}
+#dash{right:calc(max(26px,env(safe-area-inset-right)) + 116px);bottom:max(26px,env(safe-area-inset-bottom));width:70px;height:70px}
+#use{right:calc(max(26px,env(safe-area-inset-right)) + 126px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 108px);width:70px;height:70px;border-color:#9fe8ff;background:radial-gradient(circle at 50% 30%,#2f7ac6cc,#16305acc)}
 #use[hidden]{display:none}
+#dial{position:fixed;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:2px solid #ffffff55;pointer-events:none}
+#dial[hidden]{display:none}
+#dot{position:absolute;left:33px;top:33px;width:38px;height:38px;border-radius:50%;background:#ffffff80}
 #hud{position:fixed;left:50%;top:8px;transform:translateX(-50%);background:#2b1d14d0;color:#fff0cf;border:2px solid #e7b980;border-radius:16px;padding:4px 18px;font-weight:bold;font-size:14px;white-space:nowrap}
 #msg{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#2b1d14ea;color:#fff0cf;border:2px solid #e7b980;border-radius:14px;padding:12px 24px;text-align:center;font-size:13px;width:max-content;max-width:80vw}
 #msg b{display:block;font-size:22px;margin-bottom:4px}
 #msg[hidden]{display:none}
 </style></head><body>
 <div id="hud"></div>
+<div id="dial" hidden><div id="dot"></div></div>
 <button id="use" hidden>KULLAN</button><button id="dash">ATIL</button><button id="jump">ZIPLA</button><button id="walk">YÜRÜ</button>
 <div id="msg"></div>
 <script src="game.js"></script>

@@ -184,6 +184,13 @@ let walking = null, touch = null; // YÜRÜ düğmesini tutan parmak; yön göst
 const msg = document.getElementById("msg"), hud = document.getElementById("hud"), walkButton = document.getElementById("walk");
 const stopWalk = () => { walking = null; walkButton.classList.remove("on"); };
 walkButton.addEventListener("pointerdown", e => { walking = e.pointerId; walkButton.setPointerCapture(e.pointerId); walkButton.classList.add("on"); });
+let slid = null;
+walkButton.addEventListener("pointermove", e => {
+  if (e.pointerId !== walking) return;
+  const over = ["jump", "dash"].find(n => { const r = document.getElementById(n).getBoundingClientRect(); return Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2; }) || null;
+  if (over && over !== slid) input[over] = true;
+  slid = over;
+});
 for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) walkButton.addEventListener(t, e => { if (e.pointerId === walking) stopWalk(); });
 for (const n of ["jump", "dash", "use"]) {
   const b = document.getElementById(n);
@@ -192,42 +199,37 @@ for (const n of ["jump", "dash", "use"]) {
 }
 addEventListener("pointerdown", wake, true); addEventListener("keydown", wake);
 const useButton = document.getElementById("use");
-// ekrana dokun (ya da parmağını gezdir): karakter o noktaya döner. İki parmakla sürükle: kamera döner.
+// ekrana basılı tut ve sürükle: ilk basılan noktaya göre 360° yön. İki parmakla sürükle: kamera döner.
 let yaw = -.35, pitch = .42, idle = 9;
-const fingers = new Map(), ray = new THREE.Raycaster(), floor = new THREE.Plane(V(0, 1, 0), 0), point = V();
-const mark = new THREE.Group(); scene.add(mark);
-{
-  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 1.6, 2.2), transparent: true, opacity: .8, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(.28, .38, 32).rotateX(-Math.PI / 2), m); mark.add(ring); mark.visible = false;
-}
+const fingers = new Map(), dial = document.getElementById("dial"), dot = document.getElementById("dot");
 const arrow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[0, .42], [.3, -.05], [0, .08], [-.3, -.05]].map(p => new THREE.Vector2(...p)))).rotateX(Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 1.5, 2), transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
 scene.add(arrow);
-function aim(e) {
-  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
-  floor.constant = -P.pos.y;
-  // ufkun üstüne dokunulursa ışının yatay yönü kullanılır
-  if (!ray.ray.intersectPlane(floor, point) || point.distanceTo(P.pos) > 60) point.copy(ray.ray.direction).setY(0).setLength(12).add(P.pos);
-  const dx = point.x - P.pos.x, dz = point.z - P.pos.z;
-  if (Math.hypot(dx, dz) < .25) return;
-  P.head = Math.atan2(dx, dz); mark.position.set(point.x, P.pos.y + .04, point.z); mark.visible = true; mark.userData.t = 1.2;
+const DEAD = 14, RIM = 52; // piksel
+function steer(e, from) {
+  const dx = e.clientX - from.ox, dy = e.clientY - from.oy, len = Math.hypot(dx, dy), k = len > RIM ? RIM / len : 1;
+  dot.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+  if (len < DEAD) return;
+  const c = Math.cos(yaw), s = Math.sin(yaw), ix = dx / len, iy = dy / len; // ekranda yukarı = ileri
+  P.head = Math.atan2(ix * c + iy * s, -ix * s + iy * c);
 }
+const endSteer = () => { touch = null; dial.hidden = true; dot.style.transform = ""; };
 const canvas = renderer.domElement;
 canvas.addEventListener("pointerdown", e => {
-  canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e.clientX);
-  if (fingers.size === 1) { touch = e.pointerId; if (started) aim(e); } else touch = null;
+  canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, ox: e.clientX, oy: e.clientY });
+  if (fingers.size === 1) { touch = e.pointerId; dial.style.left = e.clientX + "px"; dial.style.top = e.clientY + "px"; dial.hidden = !started; } else endSteer();
 });
 canvas.addEventListener("pointermove", e => {
-  if (!fingers.has(e.pointerId)) return;
-  if (fingers.size > 1) { yaw -= (e.clientX - fingers.get(e.pointerId)) * .004; idle = 0; }
-  fingers.set(e.pointerId, e.clientX);
-  if (e.pointerId === touch) aim(e);
+  const f = fingers.get(e.pointerId); if (!f) return;
+  if (fingers.size > 1) { yaw -= (e.clientX - f.x) * .004; idle = 0; }
+  f.x = e.clientX;
+  if (e.pointerId === touch) steer(e, f);
 });
-for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(t, e => { fingers.delete(e.pointerId); if (e.pointerId === touch) touch = null; });
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(t, e => { fingers.delete(e.pointerId); if (e.pointerId === touch) endSteer(); });
 addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("keydown", e => { if (e.repeat) return; keys[e.key] = true; if (e.key === " ") input.jump = true; if (e.key === "z") input.dash = true; if (e.key === "e") input.use = true; start(); });
 addEventListener("keyup", e => keys[e.key] = false);
-addEventListener("blur", () => { stopWalk(); fingers.clear(); touch = null; for (const k in keys) keys[k] = false; });
+addEventListener("blur", () => { stopWalk(); fingers.clear(); endSteer(); for (const k in keys) keys[k] = false; });
 addEventListener("pointerdown", () => start(), true);
 
 // ---------- oyun ----------
@@ -238,7 +240,7 @@ function reset() {
   Object.assign(P, { got: 0, won: false, time: 0 }); P.safe.set(-8.5, .05, 3); respawn(P.safe); buttons.forEach(b => b.visible = !b.hidden0); toys.reset(); yaw = -.35; P.head = P.face = Math.PI / 2; showHud();
 }
 const showHud = () => hud.textContent = `● ${P.got} / ${buttons.length}  ·  Yıldıza ulaş`;
-msg.innerHTML = `<b>Masa Macerası</b>Dev çalışma masasında altın düğmeleri topla, en yüksek raftaki yıldıza ulaş.<br>Ekrana dokunarak yönünü seç, YÜRÜ düğmesini basılı tut. İki parmakla sürüklersen kamera döner.<br>ZIPLA'ya havada tekrar basarsan çift zıplarsın. Silgi ve davul seni fırlatır.<br>Zarları it, topu tekmele, dominoları devir, KULLAN düğmesiyle eşyaları çalıştır.<br><br>Başlamak için dokun.`;
+msg.innerHTML = `<b>Masa Macerası</b>Dev çalışma masasında altın düğmeleri topla, en yüksek raftaki yıldıza ulaş.<br>Ekrana basılı tutup sürükleyerek yön ver, YÜRÜ ile yürü. Zıplamak için başparmağını ZIPLA'ya kaydırabilirsin.<br>ZIPLA'ya havada tekrar basarsan çift zıplarsın. Silgi ve davul seni fırlatır.<br>Zarları it, topu tekmele, dominoları devir, KULLAN düğmesiyle eşyaları çalıştır.<br><br>Başlamak için dokun.`;
 function start() { if (P.won && P.time > 0) { if (clock - P.wonAt < 1.5) return; reset(); } started = true; msg.hidden = true; }
 const hit = s => P.pos.x + RAD > s.min.x && P.pos.x - RAD < s.max.x && P.pos.z + RAD > s.min.z && P.pos.z - RAD < s.max.z && P.pos.y + TALL > s.min.y && P.pos.y < s.max.y;
 function slide(k, d) {
@@ -273,7 +275,8 @@ function step(dt) {
     if (input.dash && P.dashCool <= 0) { P.dash = .18; P.dashCool = .7; }
     if (P.dash > 0) { P.vel.x = Math.sin(P.face) * 17; P.vel.z = Math.cos(P.face) * 17; P.vel.y = 0; }
     else {
-      const k = Math.min(1, dt * (P.ground ? 14 : 6));
+      // havada yön verilmiyorsa hız korunur: YÜRÜ'yü bırakıp ZIPLA'ya basınca ileri atlanır
+      const k = !P.ground && !wx && !wz ? 0 : Math.min(1, dt * (P.ground ? 14 : 6));
       P.vel.x += (wx * 6.2 - P.vel.x) * k; P.vel.z += (wz * 6.2 - P.vel.z) * k;
       P.vel.y -= 24 * dt;
     }
@@ -320,7 +323,6 @@ function follow(dt) {
   idle += dt;
   if (idle > 1.5 && !fingers.size && Math.hypot(P.vel.x, P.vel.z) > 2) { const behind = P.face + Math.PI, d = Math.atan2(Math.sin(behind - yaw), Math.cos(behind - yaw)); if (Math.abs(d) < 2.6) yaw += d * Math.min(1, dt * 1.1); }
   arrow.position.set(P.pos.x + Math.sin(P.head) * 1.05, P.pos.y + .06, P.pos.z + Math.cos(P.head) * 1.05); arrow.rotation.y = P.head; arrow.visible = started && !P.won;
-  if (mark.visible && (mark.userData.t -= dt) <= 0 && touch === null) mark.visible = false;
   look.lerp(V(P.pos.x, P.pos.y + 1.4, P.pos.z), Math.min(1, dt * 9));
   const dir = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   let dist = 9;
