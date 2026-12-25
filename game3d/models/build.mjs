@@ -130,11 +130,19 @@ CUBES.forEach(([l, s], i) => {
   ]);
 });
 
-// ---------- silgi (2.2 x 1.5 x 0.5) ----------
-emit("eraser", [
-  `rubber_body = ${soft(2.2, 1.5, .49, .18, .1)}`,
-  `sleeve_blue = ${at(soft(.9, 1.55, .53, .1, .04), .52, 0, 0)}`,
-  `cream_stripes = union([ ${at(`box(0.06, 1.556, 0.536)`, .22, 0, 0)}, ${at(`box(0.06, 1.556, 0.536)`, .84, 0, 0)} ])`,
+// ---------- trambolin (yarıçap 1.2, yükseklik 0.55) ----------
+emit("tramp", [
+  `steel_frame = torus(1.1, 0.085, segs=64, rings=12) | move(0,0,0.45)`,
+  `blue_pad = torus(1.02, 0.14, segs=64, rings=14) | scale(1,1,0.45) | move(0,0,0.5)`,
+  `iron_legs = union([tube([(1.02*cos(i*pi/3), 1.02*sin(i*pi/3), 0.44), (1.2*cos(i*pi/3), 1.2*sin(i*pi/3), 0.04)], r=0.065, segs=10) for i in range(6)])`,
+  `dark_feet = union([sphere(0.09, segs=12) | scale(1,1,0.6) | move(1.2*cos(i*pi/3), 1.2*sin(i*pi/3), 0.055) for i in range(6)])`,
+  `_sp = tube([(0.8 + 0.3*i/48, 0.035*sin(i*pi/4), 0.45 + 0.035*cos(i*pi/4)) for i in range(49)], r=0.011, segs=5)`,
+  `steel_springs = union([_sp | rot(0,0,i*18 + 9) for i in range(20)])`,
+]);
+emit("trampmat", [ // zıplama yüzeyi ayrı: basınca esner
+  `dark_mat = cyl(0.84, 0.045, segs=56)`,
+  `yellow_ring = torus(0.5, 0.028, segs=56, rings=8) | scale(1,1,0.5) | move(0,0,0.024)`,
+  `yellow_dot = cyl(0.13, 0.052, segs=28)`,
 ]);
 
 // ---------- raflar ----------

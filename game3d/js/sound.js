@@ -22,6 +22,7 @@ export const sfx = {
   ring: () => { for (let i = 0; i < 40; i++) tone(i % 2 ? 2100 : 1750, { dur: .06, type: "square", vol: .08, delay: i * .065 }); },
   click: () => tone(700, { to: 300, dur: .06, type: "square", vol: .2 }),
   whistle: () => { tone(740, { dur: .7, type: "triangle", vol: .2 }); tone(932, { dur: .7, type: "triangle", vol: .2 }); },
+  boing: () => { tone(140, { to: 560, dur: .3, type: "triangle", vol: .5 }); tone(280, { to: 900, dur: .22, vol: .15, delay: .03 }); },
   jump: () => tone(300, { to: 620, dur: .12, vol: .15 }),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { dur: .5, type: "triangle", vol: .25, delay: i * .13 })),
 };
