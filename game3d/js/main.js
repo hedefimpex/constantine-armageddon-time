@@ -200,7 +200,7 @@ for (const n of ["jump", "dash", "use"]) {
 addEventListener("pointerdown", wake, true); addEventListener("keydown", wake);
 const useButton = document.getElementById("use");
 // ekrana basılı tut ve sürükle: ilk basılan noktaya göre 360° yön. İki parmakla sürükle: kamera döner.
-let yaw = -.35, pitch = .42, idle = 9;
+let yaw = -.35, pitch = .52, idle = 9;
 const fingers = new Map(), dial = document.getElementById("dial"), dot = document.getElementById("dot");
 const arrow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[0, .42], [.3, -.05], [0, .08], [-.3, -.05]].map(p => new THREE.Vector2(...p)))).rotateX(Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: new THREE.Color(.6, 1.5, 2), transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));

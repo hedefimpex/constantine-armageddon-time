@@ -157,7 +157,7 @@ export function makeToys({ scene, still, model, solid, solids, MAT, P, V, addBut
   }
 
   // ---------- yapraklar: yanından geçince sallanır ----------
-  for (const [x, z] of [[-12.4, 8.4], [31.8, -3]]) {
+  for (const [x, z] of [[-13, 10.8], [31.8, -3]]) {
     model("pot", x, 0, z); solid(x, .8, z, 1.9, 1.6, 1.9);
     const leaves = Array.from({ length: 11 }, (_, i) => {
       const g = new THREE.Group(); g.position.set(x, 1.4, z); g.rotation.y = i * 2.4; scene.add(g);
