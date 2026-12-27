@@ -4,6 +4,12 @@ extends Control
 
 signal started_touch
 signal looked(delta: Vector2)
+signal picked(index: int)
+signal change_character
+
+var selecting := false
+var selected := 0
+var _portraits: Array[Texture2D] = []  # çizim sırasında bellekte kalmalı
 
 var walking := false
 var jump := false
@@ -84,6 +90,8 @@ func buttons() -> Dictionary:
 		"jump": [Vector2(w - m - 54, h - 132 - 42), 42.0],
 		"dash": [Vector2(w - m - 116 - 35, h - 26 - 35), 35.0],
 	}
+	if _msg.visible:
+		out["who"] = [Vector2(w - m - 40, 44), 36.0]
 	if use_label != "":
 		out["use"] = [Vector2(w - m - 126 - 35, h - 126 - 35), 35.0]
 	return out
@@ -110,9 +118,18 @@ func release_all() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var p: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+		if selecting:
+			if event.pressed:
+				for i in Character.NAMES.size():
+					if card(i).has_point(p):
+						picked.emit(i)
+			return
 		if event.pressed:
-			started_touch.emit()
 			var n := _hit(p)
+			if n == "who":
+				change_character.emit()
+				return
+			started_touch.emit()
 			if n == "walk":
 				walking = true
 				_walk_finger = event.index
@@ -129,7 +146,7 @@ func _input(event: InputEvent) -> void:
 			if event.index == _look_finger:
 				_look_finger = -1
 			_held.erase(event.index)
-	elif event is InputEventScreenDrag:
+	elif event is InputEventScreenDrag and not selecting:
 		if event.index == _walk_finger:
 			# YÜRÜ'den başparmağı ZIPLA / ATIL üstüne kaydırmak da basar
 			var n := _hit(get_global_transform_with_canvas().affine_inverse() * event.position)
@@ -141,12 +158,36 @@ func _input(event: InputEvent) -> void:
 		elif event.index == _look_finger:
 			looked.emit(event.relative)
 
+# seçim ekranındaki i. kartın yeri (5 x 2)
+func card(i: int) -> Rect2:
+	var cw := minf(128.0, (size.x - 90) / 5)
+	var ch := minf(160.0, (size.y - 56) / 2)
+	var origin := Vector2((size.x - cw * 5) / 2, 46)
+	return Rect2(origin + Vector2(i % 5 * cw, floorf(i / 5.0) * ch), Vector2(cw, ch)).grow(-4)
+
 func _process(_dt: float) -> void:
+	_msg.modulate.a = 0.0 if selecting else 1.0
+	_info.get_parent().visible = not selecting
 	queue_redraw()
 
 func _draw() -> void:
-	var names := {"walk": "YÜRÜ", "jump": "ZIPLA", "dash": "ATIL", "use": use_label}
+	var names := {"who": "DEĞİŞ", "walk": "YÜRÜ", "jump": "ZIPLA", "dash": "ATIL", "use": use_label}
 	var font := get_theme_default_font()
+	if selecting:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#1d1122ee"))
+		draw_string(font, Vector2(0, 32), "Karakterini seç", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("#fff0cf"))
+		if _portraits.is_empty():
+			for i in Character.NAMES.size():
+				_portraits.append(Character.portrait(i))
+		for i in Character.NAMES.size():
+			var r := card(i)
+			draw_rect(r, Color("#e8d3d0"))
+			var ph := r.size.y - 26
+			var pw := minf(r.size.x, ph * 0.9)
+			draw_texture_rect(_portraits[i], Rect2(r.position + Vector2((r.size.x - pw) / 2, 2), Vector2(pw, ph)), false)
+			draw_string(font, Vector2(r.position.x, r.end.y - 8), Character.NAMES[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color("#3a2632"))
+			draw_rect(r, Color("#f39a2b") if i == selected else Color("#7b4434"), false, 4.0 if i == selected else 1.5)
+		return
 	var all := buttons()
 	for n: String in all:
 		var c: Vector2 = all[n][0]

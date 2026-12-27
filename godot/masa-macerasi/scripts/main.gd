@@ -52,9 +52,7 @@ var _marbles := []
 var _star: Node3D
 var _hero := Node3D.new()
 var _rig := Node3D.new()
-var _legs: Array[Node3D] = []
-var _arms: Array[Node3D] = []
-var _tail: Node3D
+var character: Character
 
 func solid(center: Vector3, size: Vector3) -> Solid:
 	var s := Solid.new(center, size)
@@ -180,25 +178,30 @@ func _build_world() -> void:
 			Vector3(8, .8, 7.5), Vector3(19.5, 4.8, -1), Vector3(23, 6.4, -6), Vector3(20, 7.3, -10), Vector3(30, 7.3, -7.5), Vector3(34.5, 7.6, -8.5)]:
 		add_button(p)
 
-func _build_hero() -> void:
-	add_child(_hero)
-	_hero.add_child(_rig)
-	Assets.model("torso", _rig, Vector3(0, .55, 0))
-	Assets.model("head", _rig, Vector3(0, 1.38, 0))
-	for s: float in [-1.0, 1.0]:
-		var leg := Node3D.new()
-		leg.position = Vector3(s * .15, .55, 0)
-		_rig.add_child(leg)
-		Assets.model("leg_hero", leg)
-		_legs.append(leg)
-		var arm := Node3D.new()
-		arm.rotation_order = EULER_ORDER_XYZ
-		arm.position = Vector3(s * .33, .95, 0)
-		arm.rotation.z = s * .25
-		_rig.add_child(arm)
-		Assets.model("arm_hero", arm).scale.x = s
-		_arms.append(arm)
-	_tail = Assets.model("tail", _rig, Vector3(-.1, 1.1, -.22))
+func set_character(i: int) -> void:
+	if character:
+		character.free()
+	character = Character.new(i)
+	_rig.add_child(character)
+	var cfg := ConfigFile.new()
+	cfg.set_value("oyuncu", "karakter", i)
+	cfg.save("user://secim.cfg")
+
+func _saved_character() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://secim.cfg") != OK:
+		return 0
+	return clampi(cfg.get_value("oyuncu", "karakter", 0), 0, Character.NAMES.size() - 1)
+
+func _pick(i: int) -> void:
+	set_character(i)
+	hud.selecting = false
+	sfx.play("coin")
+
+func choose() -> void:
+	hud.release_all()
+	hud.selected = character.id
+	hud.selecting = true
 
 func _ready() -> void:
 	add_child(sfx)
@@ -209,7 +212,8 @@ func _ready() -> void:
 	toys = Toys.new(self)
 	Assets.merge(still, self)
 	still = null
-	_build_hero()
+	add_child(_hero)
+	_hero.add_child(_rig)
 	camera.fov = 48
 	camera.near = .1
 	camera.far = 200
@@ -219,7 +223,11 @@ func _ready() -> void:
 	layer.add_child(hud)
 	hud.started_touch.connect(start)
 	hud.looked.connect(turn)
+	hud.picked.connect(_pick)
+	hud.change_character.connect(choose)
+	set_character(_saved_character())
 	reset()
+	choose()
 
 func show_info() -> void:
 	hud.info("● %d / %d  ·  Yıldıza ulaş" % [got, buttons.size()])
@@ -248,6 +256,8 @@ func reset() -> void:
 	hud.message("Masa Macerası", "Dev çalışma masasında altın düğmeleri topla, en yüksek raftaki yıldıza ulaş.\nParmağını sağa sola kaydırarak dön, yukarı aşağı kaydırarak bak.\nYÜRÜ baktığın yöne götürür. ZIPLA'ya havada tekrar basarsan çift zıplarsın.\nZarları it, topu tekmele, dominoları devir, KULLAN ile eşyaları çalıştır.\n\nBaşlamak için dokun.")
 
 func start() -> void:
+	if hud.selecting:
+		return
 	if won and time > 0:
 		if clock - won_at < 1.5:
 			return
@@ -412,13 +422,8 @@ func step(dt: float) -> void:
 
 func _animate(dt: float) -> void:
 	var run := minf(1.0, Vector2(vel.x, vel.z).length() / 6)
-	var sw := sin(walked * 3.4) * .9 * run
 	var air := ground == null and started
-	_legs[0].rotation.x = -.7 if air else sw
-	_legs[1].rotation.x = .35 if air else -sw
-	_arms[0].rotation.x = -2.2 if air else -sw
-	_arms[1].rotation.x = -2.2 if air else sw
-	_tail.rotation.x = 1 + run * .5 + sin(clock * 12) * .12 * run
+	character.pose(clock, walked, run, air, won or not started)
 	stretch_v += (-stretch * 190 - stretch_v * 11) * dt
 	stretch += stretch_v * dt
 	var tall := clampf(1 + stretch + (0.0 if ground != null else minf(.22, absf(vel.y) * .013)), .55, 1.6)
@@ -427,9 +432,8 @@ func _animate(dt: float) -> void:
 	_dent_v += (-_dent * 260 - _dent_v * 9) * dt
 	_dent += _dent_v * dt
 	_mat_node.position.y = .47 + clampf(_dent, -.3, .18)
-	_rig.position.y = absf(cos(walked * 3.4)) * .07 * run if ground != null else 0.0
 	_hero.position = pos
-	_hero.rotation.y = face
+	_hero.rotation.y = face if started else yaw
 	for mb: Dictionary in _marbles:
 		var node: Node3D = mb.node
 		var x: float = mb.x + sin(clock * mb.v / mb.span * 2) * mb.span / 2

@@ -6,6 +6,7 @@ from mathutils import Vector
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = sys.argv[-1]; os.makedirs(OUT, exist_ok=True)
+EXPORT = "export" in sys.argv   # oyun için sade model + pişirilmiş doku
 random.seed(3)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -66,20 +67,20 @@ def obj(bm, m, loc=(0, 0, 0), smooth=True):
     return o
 
 def ball(p, r, m, s=(1, 1, 1)):
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=r); bmesh.ops.scale(bm, vec=Vector(s), verts=bm.verts)
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=(4 if r >= .5 else 3 if r > .12 else 2 if r > .045 else 1) if EXPORT else 4, radius=r); bmesh.ops.scale(bm, vec=Vector(s), verts=bm.verts)
     return obj(bm, m, p)
 
 # iki nokta arasında uçları yuvarlak, uçlara doğru incelebilen parça
 def limb(a, b, r0, r1, m):
     a, b = Vector(a), Vector(b); d = b - a; bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=False, segments=28, radius1=r0, radius2=r1, depth=d.length)
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=14 if EXPORT else 28, radius1=r0, radius2=r1, depth=d.length)
     rot = d.to_track_quat("Z", "Y").to_matrix(); bmesh.ops.rotate(bm, matrix=rot, verts=bm.verts)
     o = obj(bm, m, (a + b) / 2); ball(a, r0, m); ball(b, r1, m); return o
 
 def tube(points, r, m):
     for a, b in zip(points, points[1:]):
         a, b = Vector(a), Vector(b); d = b - a; bm = bmesh.new()
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=r, radius2=r, depth=d.length)
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=4 if EXPORT else 8, radius1=r, radius2=r, depth=d.length)
         bmesh.ops.rotate(bm, matrix=d.to_track_quat("Z", "Y").to_matrix(), verts=bm.verts); obj(bm, m, (a + b) / 2)
     for p in points: ball(p, r, m)
 
@@ -90,13 +91,14 @@ def box(p, s, m, bevel=.04, rot=(0, 0, 0)):
 
 def torus(p, R, r, m, rot=(0, 0, 0), s=(1, 1, 1)):
     bm = bmesh.new(); ring = []
-    for i in range(40):
-        a = 2 * math.pi * i / 40; row = []
-        for j in range(10):
-            c = 2 * math.pi * j / 10; row.append(bm.verts.new(((R + r * math.cos(c)) * math.cos(a), (R + r * math.cos(c)) * math.sin(a), r * math.sin(c))))
+    M, N = ((10, 4) if R < .12 else (16, 5) if R < .2 else (28, 6)) if EXPORT else (40, 10)
+    for i in range(M):
+        a = 2 * math.pi * i / M; row = []
+        for j in range(N):
+            c = 2 * math.pi * j / N; row.append(bm.verts.new(((R + r * math.cos(c)) * math.cos(a), (R + r * math.cos(c)) * math.sin(a), r * math.sin(c))))
         ring.append(row)
-    for i in range(40):
-        for j in range(10): bm.faces.new([ring[i][j], ring[(i + 1) % 40][j], ring[(i + 1) % 40][(j + 1) % 10], ring[i][(j + 1) % 10]])
+    for i in range(M):
+        for j in range(N): bm.faces.new([ring[i][j], ring[(i + 1) % M][j], ring[(i + 1) % M][(j + 1) % N], ring[i][(j + 1) % N]])
     bmesh.ops.scale(bm, vec=Vector(s), verts=bm.verts); o = obj(bm, m, p); o.rotation_euler = rot; return o
 
 ROOT = [None]
@@ -136,7 +138,7 @@ def face(eyes, thread="#3a2222", cheek="#e07a72", mouth=True):
         tube(pts, .015, mat("#7a2d35", "yarn"))
 
 def hair_cap(color, kind, front=.3, back=-.25, grow=1.06):
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1)
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4 if EXPORT else 5, radius=1)
     kill = [v for v in bm.verts if v.co.z < (back + (front - back) * max(0, -v.co.y) ** 1.0 if v.co.y < 0 else back)]
     bmesh.ops.delete(bm, geom=kill, context="VERTS")
     bmesh.ops.scale(bm, vec=Vector((HR[0] * grow, HR[1] * grow, HR[2] * grow)), verts=bm.verts)
@@ -207,11 +209,11 @@ def defne_x(c):
     ball((0, -.34, 1.08), .09, mat("#f2bd2c", "wood"), (1, .4, 1)); torus((0, 0, 1.02), .33, .035, mat("#f4ecd8", "wood"))
 
 def mira_x(c):
-    for i in range(300):
+    for i in range(150 if EXPORT else 300):
         u, v = random.uniform(0, 2 * math.pi), random.uniform(-.15, 1)
         d = Vector((math.cos(u) * math.sqrt(1 - v * v), math.sin(u) * math.sqrt(1 - v * v), v))
         if d.y < -.45 and v < .55: continue
-        torus((d.x * HR[0] * 1.1, d.y * HR[1] * 1.1, HZ + d.z * HR[2] * 1.1), .07, .034, mat(c["hair"], "yarn"), (random.random() * 3, random.random() * 3, 0))
+        torus((d.x * HR[0] * 1.1, d.y * HR[1] * 1.1, HZ + d.z * HR[2] * 1.1), .095 if EXPORT else .07, .05 if EXPORT else .034, mat(c["hair"], "yarn"), (random.random() * 3, random.random() * 3, 0))
     for i in range(3): ball((0, -.36 + i * .012, .92 + i * .14), .042, mat("#3a5f9a", "gloss"), (1, .6, 1))
     for k in (-1, 1): box((k * .2, -.33, .9), (.16, .04, .1), mat("#d99a16", "felt"), .01)
 
@@ -276,6 +278,69 @@ C = [
     dict(name="Bora", kind="Mantar bebek", skin="#c99a66", skin_kind="cork", hair="#7a4a22", top="#57803a", top_kind="fabric", bottom="#8a6a44", shoe="#4a2c1c", eyes="bead", seam="#3a2418", cheek="#b8604a", extra=bora_x),
 ]
 C[7]["kind"] = "Ahşap denizci"
+# ---------- oyuna aktarım: her karakter için GLB (6 parça) + renk / normal dokusu ----------
+def export_all():
+    from mathutils import Matrix
+    PARTS = {"govde": "govde", "bas": "bas", "kol_sol": "kol_sol", "kol_sag": "kol_sag", "bacak_sol": "bacak_sol", "bacak_sag": "bacak_sag"}
+    scene.render.engine = "CYCLES"
+    world = bpy.data.worlds.new("w"); scene.world = world
+    world.light_settings.distance = .35
+    for n, c in enumerate(C, 1):
+        for o in list(scene.collection.objects): bpy.data.objects.remove(o, do_unlink=True)
+        random.seed(3 + n); character(c, 0, 0); bpy.context.view_layer.update()
+        dg = bpy.context.evaluated_depsgraph_get()
+        groups = {}
+        for o in [o for o in scene.collection.objects if o.type == "MESH"]:
+            pivot = o.parent; key = pivot.name[len(c["name"]) + 1:]
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            me.transform(Matrix.Translation(-pivot.matrix_world.translation) @ o.matrix_world)
+            groups.setdefault(key, (pivot.matrix_world.translation.copy(), []))[1].append(me)
+        for o in list(scene.collection.objects): bpy.data.objects.remove(o, do_unlink=True)
+        joined = []
+        for key, (at, meshes) in groups.items():
+            objs = []
+            for me in meshes:
+                o = bpy.data.objects.new("p", me); scene.collection.objects.link(o); objs.append(o)
+            bpy.ops.object.select_all(action="DESELECT")
+            for o in objs: o.select_set(True)
+            bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
+            o = bpy.context.view_layer.objects.active; o.name = key; o.data.name = key; o.location = at; joined.append(o)
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in joined:
+            o.select_set(True)
+            while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
+            o.data.uv_layers.new(name="UVMap")
+        bpy.context.view_layer.objects.active = joined[0]
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.002)
+        bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.002, rotate=True)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        mats = {m for o in joined for m in o.data.materials}
+        maps = {}
+        for name, kind, args, samples in [("renk", "DIFFUSE", {"pass_filter": {"COLOR"}}, 4), ("golge", "AO", {}, 48), ("normal", "NORMAL", {}, 8)]:
+            img = bpy.data.images.new(f"{n}_{name}", 1024, 1024, alpha=False)
+            if name != "renk": img.colorspace_settings.name = "Non-Color"
+            for m in mats:
+                node = m.node_tree.nodes.get("bake") or m.node_tree.nodes.new("ShaderNodeTexImage"); node.name = "bake"; node.image = img; m.node_tree.nodes.active = node
+            scene.cycles.samples = samples
+            bpy.ops.object.bake(type=kind, margin=4, **args)
+            img.filepath_raw = os.path.join(OUT, f"k{n}_{name}.png"); img.file_format = "PNG"; img.save(); maps[name] = img.filepath_raw
+        col = Image.open(maps["renk"]).convert("RGB"); ao = Image.open(maps["golge"]).convert("L").point(lambda v: int(255 * (.55 + .45 * v / 255)))
+        from PIL import ImageChops
+        ImageChops.multiply(col, Image.merge("RGB", (ao, ao, ao))).save(os.path.join(OUT, f"k{n}_renk.jpg"), quality=92)
+        for f in ("renk", "golge"): os.remove(maps[f])
+        flat = bpy.data.materials.new(f"m{n}")
+        for o in joined:
+            o.data.materials.clear(); o.data.materials.append(flat)
+            for poly in o.data.polygons: poly.material_index = 0
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in joined: o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, f"k{n}.glb"), export_format="GLB", use_selection=True, export_cameras=False, export_lights=False, export_tangents=True)
+        print("bitti", n, c["name"], "üçgen", sum(len(p.vertices) - 2 for o in joined for p in o.data.polygons), flush=True)
+
+if EXPORT:
+    export_all(); sys.exit(0)
+
 CW, RH = 2.3, 3.75
 for i, c in enumerate(C):
     x, z = (i % 5 - 2) * CW, (1 - i // 5) * RH

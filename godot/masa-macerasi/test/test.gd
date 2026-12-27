@@ -43,6 +43,12 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_steps(60)
+	await _shot("secim")
+	var card: Rect2 = game.hud.card(3)
+	_touch(0, card.get_center(), true)
+	_touch(0, card.get_center(), false)
+	print("secim: ", Character.NAMES[game.character.id], " secim ekrani kapali ", not game.hud.selecting, " oyun basladi mi ", game.started)
+	_steps(60)
 	await _shot("acilis")
 
 	# dokunma: başlat, sağa kaydır, YÜRÜ
@@ -83,6 +89,19 @@ func _run() -> void:
 
 	_bot()
 	await _shot("son")
+	# on karakter yakın plan: duruş, yürüme, zıplama, oturma
+	game.reset()
+	game.hud.message("", "")
+	game.hud.visible = false
+	var cam: Camera3D = game.camera
+	for i in 10:
+		game.set_character(i)
+		game.character.pose(1.0 + i, [0.0, 0.46, 0.0, 0.0][i % 4], [0.0, 1.0, 0.0, 0.0][i % 4], i % 4 == 2, false, i % 4 == 3)
+		game._hero.position = Vector3(-6, 0.05, 3)
+		game._hero.rotation.y = 0.35
+		cam.position = Vector3(-6, 1.5, 6.6)
+		cam.look_at(Vector3(-6, 0.9, 3))
+		await _shot("k%d" % i)
 	quit()
 
 # Rota botu: ara noktaları gerçek fizikle yürür / zıplar; bölümün bitirilebildiğini doğrular.

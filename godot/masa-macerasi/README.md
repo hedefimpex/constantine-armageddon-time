@@ -10,6 +10,7 @@ Godot'da Android dışa aktarma şablonlarını ve SDK yolunu ayarla, sonra `And
 
 ## Dosyalar
 - `scripts/main.gd` dünya, karakter, çarpışma, kamera
+- `scripts/character.gd` seçilebilen 10 oyuncak karakter ve hareketleri (`assets/karakter/`, kaynak: `godot/karakterler/blender/characters.py export`)
 - `scripts/toys.gd` etkileşimli eşyalar
 - `scripts/mood.gd` ışıklar ve atmosfer
 - `scripts/hud.gd` dokunmatik düğmeler
