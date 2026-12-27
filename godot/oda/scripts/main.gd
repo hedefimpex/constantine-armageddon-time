@@ -1,11 +1,11 @@
 # Retro Oda: ışığı Blender'da pişirilmiş izometrik oda. Sürükle: döndür, iki parmak: yakınlaştır/kaydır, çift dokunuş: sıfırla.
 extends Node3D
 
-const AZIMUTH := PI / 4          # referans görselin bakış açısı
+const AZIMUTH := PI * 3 / 4      # referans görselin bakış açısı (Blender Y = Godot -Z)
 const ELEVATION := 0.5521        # asin(13.8 / 26.3)
 const ROOM_WIDTH := 14.9         # odanın ekrandaki genişliği (birim)
 const ROOM_HEIGHT := 15.2
-const CENTER := Vector3(5.0, 2.4, 5.0)
+const CENTER := Vector3(5.0, 2.4, -5.0)
 
 var camera := Camera3D.new()
 var yaw := AZIMUTH

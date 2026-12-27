@@ -222,6 +222,8 @@ def leaf(p, dirv, size, color):
     bm.faces.new([bm.verts.new(q) for q in pts])
     o = obj("leaf", bm, mat(color, .55)); o.location = p
     o.rotation_mode = "QUATERNION"; o.rotation_quaternion = Vector(dirv).to_track_quat("X", "Z")
+    # yaprak tek yüzlü: pişen (aydınlık) yüzü bakış yönüne çevir
+    if (o.rotation_quaternion @ Vector((0, 0, 1))).dot(Vector((1, 1, .8))) < 0: o.data.flip_normals()
 def plant(x, y, scale):
     cyl(x, y, 0, .85 * scale, .34 * scale, "#8c4a2c", r2=.5 * scale); cyl(x, y, .8 * scale, .95 * scale, .54 * scale, "#a65a34")
     cyl(x, y, .9 * scale, .97 * scale, .45 * scale, "#3a2618")
@@ -251,7 +253,6 @@ box(2.12, 3.38, 1.38, 1.44, .38, 1.28, "#3a2416", 0); box(2.2, 3.3, 1.4, 1.52, .
 books(2.2, .72, .76, 4, .42)
 box(2.45, 3.25, .5, 1.0, 1.5, 1.6, "#2c2a2e", .04); box(2.75, 2.95, .65, .8, 1.55, 1.85, "#2c2a2e")
 box(1.8, 3.95, .55, .78, 1.82, 3.3, "#d8d2c4", .07); box(1.9, 3.85, .76, .81, 1.92, 3.2, "#241f2a", .01, .25)
-quad([(3.3, .812, 2.7), (2.5, .812, 2.2), (2.7, .812, 2.2), (3.5, .812, 2.7)], mat("#6b4a52", .3))
 cyl(1.45, .75, 1.55, 2.25, .36, "#e9e2d2", axis="x", r2=.36); cyl(1.87, .75, 1.87, 1.93, .14, "#8a7a66", axis="x")
 box(1.15, 1.8, .45, 1.05, 1.5, 1.62, "#b9b0a0")
 box(3.95, 4.35, .5, 1.0, 1.5, 2.2, "#cfc8b8", .05); [box(4.0 + .11 * i, 4.07 + .11 * i, 1.0, 1.02, 1.6, 2.05, "#4a4a52", 0) for i in range(3)]
