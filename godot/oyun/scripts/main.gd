@@ -1,0 +1,231 @@
+# Oyun çekirdeği: oyuncular, kamera, kumanda, bölüm akışı.
+# Tek telefonlu deneme: birden fazla oyuncuda SIRADAKİ ile karakterler arasında geçilir (ağ henüz yok).
+extends Node3D
+
+const StageScript := preload("res://stages/banyo/banyo.gd")
+
+var sfx := Sfx.new()
+var hud := Hud.new()
+var camera := Camera3D.new()
+var stage: Stage
+var actors: Array[Actor] = []
+var me := 0
+var picked := 0
+
+var started := false
+var won := false
+var won_at := 0.0
+var time := 0.0
+var clock := 0.0
+var manual := false             # testte adımlar dışarıdan verilir
+var wish_world := Vector2.ZERO  # test: dünya yönünde yürüt
+var yaw := 0.0
+var pitch := .52
+var idle := 9.0
+var aimed := false
+var look := Vector3(0, 1.4, 3)
+var cam_dist := 10.0
+var _flash := 0.0
+
+func _ready() -> void:
+	add_child(sfx)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#171026")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c9c4e8")
+	env.ambient_light_energy = .55
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("#ffe6c4")
+	sun.light_energy = .9
+	sun.rotation = Vector3(-.9, -.35, 0)
+	add_child(sun)
+	stage = StageScript.new()
+	stage.game = self
+	add_child(stage)
+	stage.build()
+	camera.fov = 50
+	camera.near = .1
+	camera.far = 100
+	add_child(camera)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(hud)
+	hud.started_touch.connect(start)
+	hud.looked.connect(turn)
+	hud.picked.connect(_pick)
+	hud.change_character.connect(choose)
+	hud.next_player.connect(next_player)
+	var cfg := ConfigFile.new()
+	if cfg.load("user://secim.cfg") == OK:
+		picked = clampi(cfg.get_value("oyuncu", "karakter", 0), 0, 9)
+		hud.count = clampi(cfg.get_value("oyuncu", "sayi", 1), 1, 4)
+	setup(picked, hud.count)
+	choose()
+
+# n oyuncu: ilki seçilen karakter, diğerleri sıradaki farklı karakterler
+func setup(character: int, n: int) -> void:
+	for a in actors:
+		a.free()
+	actors.clear()
+	for i in n:
+		var a := Actor.new((character + i * 3) % Character.NAMES.size())
+		add_child(a)
+		actors.append(a)
+	picked = character
+	hud.count = n
+	reset()
+
+func _pick(i: int) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("oyuncu", "karakter", i)
+	cfg.set_value("oyuncu", "sayi", hud.count)
+	cfg.save("user://secim.cfg")
+	setup(i, hud.count)
+	hud.selecting = false
+	sfx.play("coin")
+
+func choose() -> void:
+	hud.release_all()
+	hud.selected = picked
+	hud.selecting = true
+
+func reset() -> void:
+	stage.reset()
+	won = false
+	started = false
+	time = 0.0
+	me = 0
+	for i in actors.size():
+		actors[i].carry = null
+		actors[i].put(stage.spawn(i))
+		actors[i].face = 0.0
+		actors[i].head = 0.0
+	yaw = 0.0
+	pitch = .52
+	aimed = false
+	show_info()
+	hud.message("Banyo", "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nParmağını kaydırarak dön ve bak. YÜRÜ baktığın yöne götürür; ZIPLA'ya iki kez basarsan çift zıplarsın.\nBirden fazla oyuncuda SIRADAKİ ile karakter değiştir.\n\nBaşlamak için dokun." % actors.size())
+
+func start() -> void:
+	if hud.selecting:
+		return
+	if won:
+		if clock - won_at < 1.5:
+			return
+		reset()
+	started = true
+	hud.message("", "")
+
+func next_player() -> void:
+	me = (me + 1) % actors.size()
+	hud.walking = false
+	idle = 0.0
+	aimed = false
+	sfx.play("click")
+	show_info()
+
+func turn(d: Vector2) -> void:
+	if not started:
+		return
+	yaw -= d.x * .0065
+	pitch = clampf(pitch + d.y * .005, -.2, 1.25)
+	idle = 0.0
+	if d.x != 0:
+		actors[me].head = yaw + PI
+		aimed = true
+
+func show_info() -> void:
+	var who: String = Character.NAMES[actors[me].character.id]
+	hud.info(("%s  |  " % who if actors.size() > 1 else "") + stage.info())
+
+func flash(text: String) -> void:
+	_flash = 2.5
+	hud.info(text)
+
+func win() -> void:
+	if won:
+		return
+	won = true
+	won_at = clock
+	sfx.play("win")
+	hud.message("Banyodan çıktınız!", "%d oyuncu · %d sn\nYeniden oynamak için dokun." % [actors.size(), int(time)])
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		hud.release_all()
+
+func step(dt: float) -> void:
+	clock += dt
+	var hero := actors[me]
+	var wish := Vector2.ZERO
+	var jump := hud.jump
+	hud.jump = false
+	if started and not won:
+		time += dt
+		if wish_world != Vector2.ZERO:
+			wish = wish_world.limit_length()
+		elif hud.walking:
+			aimed = true
+			wish = Vector2(sin(yaw + PI), cos(yaw + PI))
+		if hud.use:
+			stage.use(hero)
+		stage.update(dt, clock)
+	hud.use = false
+	hud.use_label = stage.use_label(hero) if started else ""
+	hud.players = actors.size()
+	for a in actors:
+		var mine := a == hero
+		var sound := a.step(dt, stage.solids, wish if mine else Vector2.ZERO, jump and mine and started)
+		if sound != "":
+			sfx.play(sound)
+		if a.position.y < -5:
+			a.put(stage.spawn(actors.find(a)))
+		a.animate(dt, clock + actors.find(a) * 1.7, stage.solids, won or not started)
+	if _flash > 0:
+		_flash -= dt
+		if _flash <= 0:
+			show_info()
+	_follow(dt)
+
+func _follow(dt: float) -> void:
+	var hero := actors[me]
+	idle += dt
+	if started and not won and aimed and idle > 2:
+		var d := angle_difference(yaw, hero.head + PI)
+		yaw += clampf(d * minf(1.0, dt * 3.5), -dt * 3.2, dt * 3.2)
+	look = look.lerp(hero.position + Vector3(0, 1.4, 0), minf(1.0, dt * 8))
+	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var dist := 10.0
+	var d := 1.5
+	while d < 10:
+		var p := look + dir * d
+		# duvarlar kameranın dışarı çıkmasını engeller
+		if p.z < -7.6 or p.x < -10.6 or p.x > 10.6 or p.z > 14:
+			dist = maxf(3.0, d - .3)
+			break
+		d += .25
+	cam_dist += (dist - cam_dist) * minf(1.0, dt * (12.0 if dist < cam_dist else 3.0))
+	camera.position = look + dir * cam_dist
+	# duvara yaklaşınca yukarıdan bak
+	camera.position.y += (10.0 - cam_dist) * .45
+	camera.look_at(look)
+
+func _process(delta: float) -> void:
+	if manual:
+		return
+	var left := minf(.1, delta)
+	while left > 1e-4:
+		step(minf(1.0 / 60, left))
+		left -= 1.0 / 60
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo:
+		match event.keycode:
+			KEY_SPACE: hud.jump = true
+			KEY_E: hud.use = true
+			KEY_TAB: next_player()
+		start()
