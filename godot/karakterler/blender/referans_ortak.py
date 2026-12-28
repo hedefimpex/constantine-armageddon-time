@@ -41,17 +41,17 @@ if not EXPORT:
     print("bitti")
 else:
     root = build(None); bpy.context.view_layer.update()
+    # kolları oyundaki duruşa indir
+    bpy.context.view_layer.update()
+    for o in scene.collection.objects:
+        if "_kol_" in o.name:
+            o.rotation_euler.y = math.radians(52) * (1 if o.name.endswith("sag") else -1)
     # seçim portresi
     studio(scene); setup_render(scene, 48)
     shoot(scene, 0, 270, 300, PSCALE, PMID, os.path.join(OUT, "p%d.png" % NO))
     for o in list(scene.collection.objects):
         if o.type in ("LIGHT", "CAMERA"): bpy.data.objects.remove(o, do_unlink=True)
     im = Image.open(os.path.join(OUT, "p%d.png" % NO)).convert("RGBA"); bg = Image.new("RGBA", im.size, (232, 211, 208, 255)); bg.alpha_composite(im); bg.convert("RGB").save(os.path.join(OUT, "p%d.png" % NO))
-    # kolları oyundaki duruşa indir
-    bpy.context.view_layer.update()
-    for o in scene.collection.objects:
-        if "_kol_" in o.name:
-            o.rotation_euler.y = math.radians(52) * (1 if o.name.endswith("sag") else -1)
     bpy.context.view_layer.update()
     scene.render.engine = "CYCLES"; scene.world.light_settings.distance = .35
     dg = bpy.context.evaluated_depsgraph_get(); groups = {}
