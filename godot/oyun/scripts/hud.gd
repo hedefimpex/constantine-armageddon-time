@@ -8,6 +8,9 @@ signal picked(index: int)
 signal change_character
 signal next_player
 signal next_stage
+signal style_toggled
+
+var stylized := true
 
 var stage_name := "Banyo"
 var cinema := false  # geçiş sahnesi: kumanda gizli, dokunuş atlar
@@ -152,6 +155,8 @@ func _input(event: InputEvent) -> void:
 				for n in 4:
 					if count_box(n).has_point(p):
 						count = n + 1
+				if style_box().has_point(p):
+					style_toggled.emit()
 				if stage_box().has_point(p):
 					next_stage.emit()
 				for i in Character.NAMES.size():
@@ -193,6 +198,10 @@ func count_box(n: int) -> Rect2:
 func stage_box() -> Rect2:
 	return Rect2(size.x / 2 + 236, 8, 168, 32)
 
+# seçim ekranında görsel tarz düğmesi (sol kenar)
+func style_box() -> Rect2:
+	return Rect2(8, size.y / 2 - 26, 84, 52)
+
 # seçim ekranındaki i. kartın yeri (5 x 2)
 func card(i: int) -> Rect2:
 	var cw := minf(128.0, (size.x - 90) / 5)
@@ -227,6 +236,10 @@ func _draw() -> void:
 		var sb := stage_box()
 		draw_rect(sb, Color("#2f7ac6"))
 		draw_string(font, sb.position + Vector2(0, 22), "Bölüm: %s ›" % stage_name, HORIZONTAL_ALIGNMENT_CENTER, sb.size.x, 13, Color("#fff0cf"))
+		var st := style_box()
+		draw_rect(st, Color("#8a4fb0") if stylized else Color("#4a3050"))
+		draw_string(font, st.position + Vector2(0, 21), "Görsel:", HORIZONTAL_ALIGNMENT_CENTER, st.size.x, 13, Color("#fff0cf"))
+		draw_string(font, st.position + Vector2(0, 42), "Stilize" if stylized else "Klasik", HORIZONTAL_ALIGNMENT_CENTER, st.size.x, 16, Color("#fff0cf"))
 		if _portraits.is_empty():
 			for i in Character.NAMES.size():
 				_portraits.append(Character.portrait(i))

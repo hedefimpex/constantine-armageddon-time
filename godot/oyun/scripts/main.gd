@@ -10,6 +10,7 @@ var hud := Hud.new()
 var camera := Camera3D.new()
 var stage: Stage
 var stage_index := -1
+var stylized := true   # görsel tarz: stilize / klasik (seçim ekranından değişir)
 var travel: Transition   # bölümler arası balon yolculuğu
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
@@ -67,6 +68,7 @@ func _ready() -> void:
 	hud.picked.connect(_pick)
 	hud.next_stage.connect(func(): load_stage((stage_index + 1) % STAGES.size()))
 	hud.change_character.connect(choose)
+	hud.style_toggled.connect(toggle_style)
 	hud.next_player.connect(next_player)
 	var cfg := ConfigFile.new()
 	var first := 0
@@ -74,6 +76,7 @@ func _ready() -> void:
 		picked = clampi(cfg.get_value("oyuncu", "karakter", 0), 0, 9)
 		hud.count = clampi(cfg.get_value("oyuncu", "sayi", 1), 1, 4)
 		first = clampi(cfg.get_value("oyuncu", "bolum", 0), 0, STAGES.size() - 1)
+		stylized = cfg.get_value("oyuncu", "stilize", true)
 	load_stage(first)
 	choose()
 
@@ -93,6 +96,10 @@ func load_stage(i: int) -> void:
 	add_child(stage)
 	stage.build()
 	stage.mood(env, sun)
+	hud.stylized = stylized
+	Style.grade(env, sun, stylized)
+	if stylized:
+		Style.apply(stage)
 	hud.stage_name = STAGE_NAMES[i]
 	setup(picked, hud.count)
 
@@ -105,6 +112,8 @@ func setup(character: int, n: int) -> void:
 		var a := Actor.new((character + i * 3) % Character.NAMES.size())
 		add_child(a)
 		actors.append(a)
+		if stylized:
+			Style.apply(a, .045)  # karakter modeli 0.63 ölçekli
 	picked = character
 	hud.count = n
 	reset()
@@ -114,10 +123,16 @@ func _pick(i: int) -> void:
 	cfg.set_value("oyuncu", "karakter", i)
 	cfg.set_value("oyuncu", "sayi", hud.count)
 	cfg.set_value("oyuncu", "bolum", stage_index)
+	cfg.set_value("oyuncu", "stilize", stylized)
 	cfg.save("user://secim.cfg")
 	setup(i, hud.count)
 	hud.selecting = false
 	sfx.play("coin")
+
+func toggle_style() -> void:
+	stylized = not stylized
+	load_stage(stage_index)
+	sfx.play("click")
 
 func choose() -> void:
 	hud.release_all()
@@ -171,6 +186,8 @@ func depart(i: int) -> void:
 	hud.caption = "Sıradaki bölüm: %s" % STAGE_NAMES[i]
 	travel = Transition.new(self, cast, i)
 	add_child(travel)
+	if stylized:
+		Style.apply(travel)
 
 func _travel(dt: float) -> void:
 	travel.update(dt)

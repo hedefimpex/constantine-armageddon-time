@@ -31,3 +31,9 @@ Bölüm bitince dokunuşla balon yolculuğu başlar (`scripts/transition.gd`, ~1
 Tink (1), Timber (2), Alder (4) ve Mochi (9), başka yerde üretilen GLB modellerinden
 `godot/karakterler/blender/ice_aktar.py` ile çevrildi (kaynak dosyalar büyük olduğu için depoda değil).
 `karakter_01/02/04/09.py` betikleri yeniden çalıştırılırsa bu modellerin üzerine yazar.
+
+## Görsel tarz
+
+Seçim ekranının solundaki **Görsel** düğmesi stilize / klasik arasında geçer (`scripts/style.gd`):
+kademeli gölge, kenar ışığı, şişirilmiş arka yüzlerle dış hat ve biraz daha canlı renk.
+Derinlik dokusuyla tam ekran çizgi denendi, mobil çizicide MSAA açıkken derinlik okunamadığı için bırakıldı.
