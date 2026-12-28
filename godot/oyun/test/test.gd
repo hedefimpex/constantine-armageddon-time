@@ -73,82 +73,52 @@ func _run() -> void:
 		print("--- oyuncu ", game.actors.size())
 		if n == 4:
 			await _shot("baslangic")
-		# 1: tıpa
-		print(" dolap ", _go(6.6, .8), " ust ", _go(8.6, .8, 1.5), " etiket ", game.stage.use_label(game.actors[0]))
+		var a: Actor = game.actors[game.me]
+		# 1: tıpa (klozetin üstünde)
+		print(" klozet ", _go(2.0, -5.2), _go(2.0, -6.5, 2.1), " etiket ", game.stage.use_label(game.actors[0]))
 		_use()
 		if n == 4:
 			_steps(40)
 			await _shot("tipa")
-		_go(-3.7, .8)
-		print(" tabure ", _go(-3.7, -1.1, 1.15), " kenar ", _go(-3.6, -2.7, 2.2), " gider ", _go(-2.0, -4.4), " etiket ", game.stage.use_label(game.actors[0]))
+		print(" tabure ", _go(.4, -1.9), _go(-1.7, -1.9, 1.15), " kenar ", _go(-3.2, -2.1, 2.7), " gider ", _go(-5.0, -2.4), " etiket ", game.stage.use_label(game.actors[0]))
 		_use()
 		_check("tipa")
 		if n == 1:
-			_steps(600)
+			_steps(900)
 			_check("kendiliginden")
-			print(" kapi ", _go(-3.6, -2.7, 2.2), _go(-8, 3), _go(-10.3, 4.2), " kazandi ", game.won)
+			print(" kapi ", _go(-3.2, -2.1, 2.7), _go(-1.0, .6), _go(0, 6.0), _go(0, 8.0), " kazandi ", game.won)
 			await _shot("son1")
 			continue
 		# 2: iki pedal
-		print(" cikis ", _go(-3.6, -2.7, 2.2), " pedal1 ", _go(-10, -.9))
+		print(" cikis ", _go(-3.2, -2.1, 2.7), _go(-1.0, .6), " pedal1 ", _go(-1.3, -4.6))
 		game.next_player()
-		_go(0, 2)
-		print(" pedal2 ", _go(6.2, -1.2))
+		print(" pedal2 ", _go(3.4, 6.9))
 		for i in 600:
 			game.step(1.0 / 60)
-			if game.stage.level > 1.1:
+			if game.stage.level > .9:
 				break
 		if n == 4:
 			await _shot("musluk")
-		_go(6.2, 1.5)
+		_go(1.8, 5.5)
 		_check("su")
 		# 3: ördek
 		game.next_player()
-		var a: Actor = game.actors[game.me]
-		for i in 900:  # ördek rafa yaklaşana kadar bekle
-			if absf(game.stage.duck.position.x - .5) < 1.0:
-				break
-			game.step(1.0 / 60)
-		a.put(Vector3(game.stage.duck.position.x, 3.5, -5.3))
-		var top := 0.0
-		for i in 240:
-			var d := Vector2(game.stage.duck.position.x - a.position.x, -5.3 - a.position.z)
-			if a.position.y > 5.7:
-				d = Vector2(1.6 - a.position.x, -7.0 - a.position.z)
-			game.wish_world = d.limit_length()
-			game.step(1.0 / 60)
-			top = maxf(top, a.position.y)
-			if game.stage.soap_fall >= 0:
-				break
-		if n == 4:
-			await _shot("sabun")
-		game.wish_world = Vector2.ZERO
-		_steps(120)
-		print(" sicrama yuksekligi ", snappedf(top, .1))
+		await _duck(game.actors[game.me], n == 4)
 		_check("sabun")
 		_steps(200)
 		if n == 4:
 			await _shot("ayna")
-		if n == 4:  # aynaya yakından bak
-			a.put(Vector3(6.5, .1, -1.5))
-			game.hud.players = 4
-			game.yaw = 0.0
-			game.pitch = .42
-			game.aimed = false
-			_steps(90)
-			await _shot("sifre")
-			game.yaw = 0.0
-			game.pitch = .52
 		# 4: renk şifresi
-		a.put(Vector3(0, .1, 2))
+		a = game.actors[game.me]
+		a.put(Vector3(2.0, .1, 2.0))
 		_steps(10)
 		for c: int in game.stage.code:
 			var b: Vector3 = game.stage.BUTTONS[c]
 			_go(b.x, b.z)
-			_go(0, 2.0 if c != 0 else 3.0)
+			_go(2.0, 2.0)
 		_check("sifre")
 		for i in 4:
-			_go(-10.4 + (i % 2) * .5, 3.2 + i * .75)
+			_go(-.9 + i * .6, 7.6)
 			if i == 2:
 				_steps(60)
 				await _shot("kapi")
@@ -168,6 +138,25 @@ func _wait(until: Callable, limit := 900) -> bool:
 	return false
 
 # otomatik yardımcılarla: yalnız 1. oyuncu yönetilir
+func _duck(a: Actor, shot: bool) -> void:
+	_wait(func(): return absf(game.stage.duck.position.z + 3.4) < .6, 1200)  # ördek rafın hizasına gelsin
+	a.put(Vector3(game.stage.TUB_X, 3.4, game.stage.duck.position.z))
+	var top := 0.0
+	for i in 300:
+		var d := Vector2(game.stage.TUB_X - a.position.x, game.stage.duck.position.z - a.position.z)
+		if a.position.y > 6.0:
+			d = Vector2(-8.0 - a.position.x, -3.4 - a.position.z)
+		game.wish_world = d.limit_length()
+		game.step(1.0 / 60)
+		top = maxf(top, a.position.y)
+		if game.stage.soap_fall >= 0:
+			break
+	if shot:
+		await _shot("sabun")
+	game.wish_world = Vector2.ZERO
+	_steps(120)
+	print(" sicrama yuksekligi ", snappedf(top, .1))
+
 func _bots() -> void:
 	for n in [2, 4]:
 		game.bots = true
@@ -176,45 +165,36 @@ func _bots() -> void:
 		game.start()
 		print("--- otomatik, oyuncu ", n)
 		_steps(60)
-		_go(6.6, .8)
-		_go(8.6, .8, 1.5)
+		_go(2.0, -5.2)
+		_go(2.0, -6.5, 2.1)
 		_use()
-		_go(-3.7, .8)
-		_go(-3.7, -1.1, 1.15)
-		_go(-3.6, -2.7, 2.2)
-		_go(-2.0, -4.4)
+		_go(.4, -1.9)
+		_go(-1.7, -1.9, 1.15)
+		_go(-3.2, -2.1, 2.7)
+		_go(-5.0, -2.4)
 		_use()
 		_check("tipa")
-		_go(-3.6, -2.7, 2.2)
-		_go(-10, -.9)
+		_go(-3.2, -2.1, 2.7)
+		_go(-1.0, .6)
+		_go(-1.3, -4.6)
 		print(" pedal cozuldu ", _wait(func(): return game.stage.current >= 2))
 		if n == 4:
 			await _shot("bot-pedal")
-		_go(-7, 2)
-		if n > 2:  # sabun: ördeğe atlayışı doğrudan yerleştirerek yap
-			var a: Actor = game.actors[0]
-			_wait(func(): return absf(game.stage.duck.position.x - .5) < 1.0)
-			a.put(Vector3(game.stage.duck.position.x, 3.5, -5.3))
-			for i in 240:
-				var d := Vector2(game.stage.duck.position.x - a.position.x, -5.3 - a.position.z)
-				if a.position.y > 5.7:
-					d = Vector2(1.6 - a.position.x, -7.0 - a.position.z)
-				game.wish_world = d.limit_length()
-				game.step(1.0 / 60)
-				if game.stage.soap_fall >= 0:
-					break
+		_go(1.0, 2.0)
+		if n > 2:
+			await _duck(game.actors[0], false)
 			_wait(func(): return game.stage.current >= 3)
-			a.put(Vector3(0, .1, 2))
+			game.actors[0].put(Vector3(2.0, .1, 2.0))
 		_wait(func(): return game.stage.current >= 3)
 		_steps(200)
 		if n > 3:  # şifre
 			for c: int in game.stage.code:
 				var b: Vector3 = game.stage.BUTTONS[c]
 				_go(b.x, b.z)
-				_go(0, 2.0 if c != 0 else 3.0)
+				_go(2.0, 2.0)
 		_wait(func(): return game.stage.current >= 4)
 		_check("son")
-		_go(-10.3, 5.2)
+		_go(0, 8.0)
 		print(" kazandi ", _wait(func(): return game.won))
 		if n == 4:
 			await _shot("bot-kapi")

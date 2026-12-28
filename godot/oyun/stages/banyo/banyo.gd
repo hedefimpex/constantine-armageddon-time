@@ -1,14 +1,17 @@
 # Banyo: 1) tıpayı tak  2) iki pedalla küveti doldur  3) ördekten sıçrayıp sabunu düşür  4) aynadaki şifreyi gir
 extends Stage
 
-const DRAIN := Vector3(-2, .25, -5.2)
-const PLUG_HOME := Vector3(9, 1.5, .8)
-const PEDALS := [Vector3(-10, .06, -.9), Vector3(6.2, .06, -1.2)]
-const BUTTONS := [Vector3(4.2, .06, 5.8), Vector3(-5.5, .06, 3.6), Vector3(8.6, .06, 6.4)]
+const TUB_X := -5.35
+const FLOOR := .9      # küvetin iç tabanı
+const DRAIN := Vector3(TUB_X, FLOOR, -2.4)
+const PLUG_HOME := Vector3(2.0, 2.45, -6.3)   # klozetin üstü
+const PEDALS := [Vector3(-1.3, .06, -4.6), Vector3(3.4, .06, 6.9)]
+const BUTTONS := [Vector3(3.6, .06, -3.4), Vector3(.2, .06, 6.2), Vector3(6.6, .06, 7.0)]
+const SOAP_HOME := Vector3(-8.0, 6.05, -3.4)
 const COLORS := [Color("#e2463a"), Color("#f2bd2c"), Color("#2f7ac6")]
 const NAMES := ["kırmızı", "sarı", "mavi"]
-const LEVEL_MIN := .9   # su düzeyi hedef bandı
-const LEVEL_MAX := 1.35
+const LEVEL_MIN := .7   # su düzeyi hedef bandı (küvet tabanından)
+const LEVEL_MAX := 1.15
 
 var plug := Node3D.new()
 var plugged := false
@@ -29,6 +32,7 @@ var _on: Array[bool] = [false, false, false]
 var door := Node3D.new()
 var door_solid: Solid
 var steam: Array[MeshInstance3D] = []
+var foam: Node3D
 var message := ""
 var _bot_done := false  # otomatik oyuncu pedaldan indi mi
 
@@ -37,16 +41,16 @@ func bot_goal(i: int) -> Vector3:
 	var hero: Actor = game.actors[game.me]
 	var k := i - 1 if i > game.me else i  # kaçıncı yardımcı
 	if current >= 4:
-		return Vector3(-10.4 + (k % 2) * .5, 0, 3.0 + k * 1.1)
+		return Vector3(-.9 + k * .9, 0, 7.6)
 	if current == 1 and active(1) and k == 0:
 		if level < .05:
 			_bot_done = false  # su taştıysa yeniden
-		if level >= 1.1:
+		if level >= .9:
 			_bot_done = true
 		if not _bot_done:
 			# sen mavi pedala gidersen yardımcı kırmızıya geçer
 			return PEDALS[0] if near(hero, PEDALS[1], 2.2) else PEDALS[1]
-	var spot := Vector3(clampf(hero.position.x, -6.4, 4.4) + (k - 1) * 1.6, 0, clampf(hero.position.z + 2.0, .6, 6.5))
+	var spot := Vector3(clampf(hero.position.x + (k - 1) * 1.4, -2.0, 4.8), 0, clampf(hero.position.z + 1.8, -3.0, 7.6))
 	for b: Vector3 in BUTTONS:
 		var away := Vector2(spot.x - b.x, spot.z - b.z)
 		if away.length() < 1.6:
@@ -55,12 +59,14 @@ func bot_goal(i: int) -> Vector3:
 	return spot
 
 func spawn(i: int) -> Vector3:
-	return Vector3(-1.5 + i * 1.5, .1, 3)
+	return Vector3(.2 + i * 1.2, .1, 2.6)
 
 func build() -> void:
 	load_scene("res://stages/banyo")
+	foam = find_child("kopuk", true, false)
+	fixed_cam = true
 	puzzles = [
-		{"name": "Tıpa", "hint": "dolabın üstündeki tıpayı gidere tak", "auto": _plug_in},
+		{"name": "Tıpa", "hint": "klozetin üstündeki tıpayı küvetin giderine tak", "auto": _plug_in},
 		{"name": "Musluk", "hint": "iki pedala birlikte bas, su yeşil çizgide kalsın", "auto": _auto_fill},
 		{"name": "Sabun", "hint": "ördeğin üstüne atla, rafa sıçra, sabunu it", "auto": _drop_soap},
 		{"name": "Şifre", "hint": "aynadaki sırayla renkli düğmelere bas", "auto": _open_door},
@@ -73,10 +79,10 @@ func build() -> void:
 	part(ring, Color("#d9a441"), Vector3(0, .4, 0), plug, .25).rotation.x = PI / 2
 	add_child(plug)
 	# su, hedef çizgileri
-	water = part(box(Vector3(11.4, 1, 4.4)), Color(.3, .75, .95, .55), Vector3(-2, .25, -5.2), null, .1)
-	for y: float in [LEVEL_MIN, LEVEL_MAX]:
-		part(box(Vector3(11.4, .07, .04)), Color("#3fbf5a"), Vector3(-2, .25 + y, -7.42))
-	stream = part(cylinder(.14, 1), Color(.55, .85, 1, .75), Vector3(-7.3, 2, -5.2))
+	water = part(box(Vector3(3.7, 1, 7.9)), Color(.35, .75, .85, .5), Vector3(TUB_X, FLOOR, -2.95), null, .1)
+	for y: float in [LEVEL_MIN, LEVEL_MAX]:   # hedef çizgileri: küvetin karşı iç yüzünde
+		part(box(Vector3(.05, .07, 6.4)), Color("#3fbf5a"), Vector3(TUB_X - 1.9, FLOOR + y, -2.85))
+	stream = part(cylinder(.12, 1), Color(.55, .85, 1, .75), Vector3(TUB_X, 2, -6.55))
 	for i in 2:
 		pads.append(part(cylinder(.85, .14), COLORS[0 if i == 0 else 2], PEDALS[i]))
 	# ördek
@@ -88,16 +94,16 @@ func build() -> void:
 		part(sphere(.07), Color("#18141c"), Vector3(1.18, .3, z), duck, .1)
 	part(cylinder(.62, .08), Color("#f2b01c"), Vector3(-.15, .2, 0), duck)
 	add_child(duck)
-	duck_solid = solid(Vector3(0, -5, -5), Vector3(1.9, .5, 1.9))
+	duck_solid = solid(Vector3(TUB_X, -5, -3), Vector3(1.9, .5, 1.9))
 	duck_solid.bounce = 16.5
 	# sabun
-	soap = part(box(Vector3(1.1, .45, .75)), Color("#f29ab0"), Vector3(1.6, 5.85, -7.0), null, .2)
+	soap = part(box(Vector3(.75, .45, 1.1)), Color("#f29ab0"), SOAP_HOME, null, .2)
 	# ayna: buğu + şifre
 	for i in 3:
-		var s := part(sphere(.48), Color.WHITE, Vector3(6.75 + i * 1.05, 3.65, -7.9))
-		s.scale = Vector3(1, 1, .18)
+		var s := part(sphere(.45), Color.WHITE, Vector3(8.9, 5.9, -2.15 + i * 1.15))
+		s.scale = Vector3(.18, 1, 1)
 		symbols.append(s)
-	fog = part(box(Vector3(3.55, 2.25, .06)), Color(.88, .92, .95, .96), Vector3(7.8, 3.65, -7.77), null, .9)
+	fog = part(box(Vector3(.06, 3.35, 3.7)), Color(.88, .92, .95, .96), Vector3(8.78, 5.9, -1.0), null, .9)
 	for i in 3:
 		buttons.append(part(cylinder(.8, .3, .7), COLORS[i], BUTTONS[i] + Vector3(0, .1, 0)))
 	# buhar
@@ -105,14 +111,14 @@ func build() -> void:
 		var puff := part(sphere(.45), Color(.95, .97, 1, .22), Vector3.ZERO, null, 1.0)
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		steam.append(puff)
-	# kapı
-	part(box(Vector3(.25, 4.5, 3.55)), Color("#c9814a"), Vector3(0, 2.25, 1.8), door)
-	for y: float in [1.2, 3.2]:
-		part(box(Vector3(.1, 1.3, 2.6)), Color("#b06a38"), Vector3(.15, y, 1.8), door)
-	part(sphere(.18), Color("#e8c25a"), Vector3(.3, 2.2, 3.0), door, .2)
-	door.position = Vector3(-11.15, 0, 2.4)
+	# kapı: bebek evi kesiti gibi alçak, dışarı açılır
+	var salmon := Color("#c9604c")
+	part(box(Vector3(3.2, 1.6, .22)), salmon, Vector3(1.6, .8, 0), door)
+	part(box(Vector3(2.3, 1.0, .08)), Color("#b0503e"), Vector3(1.6, .8, -.14), door)
+	part(sphere(.17), Color("#e8c25a"), Vector3(2.75, .9, -.26), door, .2)
+	door.position = Vector3(-1.6, 0, 8.8)
 	add_child(door)
-	door_solid = solid(Vector3(-11.15, 2.3, 4.2), Vector3(.4, 4.6, 3.6))
+	door_solid = solid(Vector3(0, 2.3, 8.8), Vector3(3.8, 4.6, .4))
 
 func reset() -> void:
 	current = 0
@@ -121,7 +127,7 @@ func reset() -> void:
 	plug.position = PLUG_HOME
 	level = 0.0
 	soap_fall = -1.0
-	soap.position = Vector3(1.6, 5.85, -7.0)
+	soap.position = SOAP_HOME
 	soap.rotation = Vector3.ZERO
 	entered = 0
 	_on = [false, false, false]
@@ -217,18 +223,20 @@ func tick(dt: float, clock: float) -> void:
 		pouring = true
 	water.visible = level > .02
 	water.scale.y = maxf(.01, level)
-	water.position.y = .25 + level / 2
+	water.position.y = FLOOR + level / 2
 	stream.visible = pouring
-	var top := .25 + level
-	stream.scale.y = 3.4 - top
-	stream.position.y = (3.4 + top) / 2
+	var top := FLOOR + level
+	stream.scale.y = 3.05 - top
+	stream.position.y = (3.05 + top) / 2
+	if foam:
+		foam.position.y = top + sin(clock * 1.7) * .02   # köpük suyun yüzünde
 
 	# ördek suyun üstünde gezer
-	var dx := -1.2 + sin(clock * .45) * 4.2
-	duck.position = Vector3(dx, .25 + level + .28 + sin(clock * 2.3) * .04, -5.3)
-	duck.rotation.y = 0.0 if cos(clock * .45) > 0 else PI
+	var dz := -2.85 + sin(clock * .45) * 2.8
+	duck.position = Vector3(TUB_X, FLOOR + level + .28 + sin(clock * 2.3) * .04, dz)
+	duck.rotation.y = -PI / 2 if cos(clock * .45) > 0 else PI / 2
 	duck_solid.on = current >= 2
-	duck_solid.move(Vector3(dx, duck.position.y - .05, -5.3) - duck_solid.center())
+	duck_solid.move(Vector3(TUB_X, duck.position.y - .05, dz) - duck_solid.center())
 
 	# sabun: itince raftan küvete düşer
 	if current == 2 and active(2) and soap_fall < 0:
@@ -238,8 +246,8 @@ func tick(dt: float, clock: float) -> void:
 	if soap_fall >= 0:
 		soap_fall += dt
 		var t := minf(soap_fall, 1.1)
-		soap.position = Vector3(1.6, 5.85 - 3.0 * t * t, -7.0 + t * 1.6)
-		soap.position.y = maxf(soap.position.y, .25 + level)
+		soap.position = SOAP_HOME + Vector3(t * 1.9, -3.4 * t * t, 0)
+		soap.position.y = maxf(soap.position.y, FLOOR + level)
 		soap.rotation = Vector3(t * 6, t * 3, 0) if t < 1.1 else Vector3.ZERO
 		if soap_fall > 1.1 and current == 2:
 			game.sfx.play("quack")
@@ -252,7 +260,7 @@ func tick(dt: float, clock: float) -> void:
 	for i in steam.size():
 		var k := fmod(clock * .18 + i / float(steam.size()), 1.0)
 		steam[i].visible = steamy and level > .1
-		steam[i].position = Vector3(-6.5 + fmod(i * 3.7, 9.0), .4 + level + k * 3.5, -6.8 + fmod(i * 1.9, 3.2))
+		steam[i].position = Vector3(TUB_X - 1.5 + fmod(i * .93, 3.0), FLOOR + level + k * 3.5, -6.4 + fmod(i * 1.9, 7.0))
 		steam[i].scale = Vector3.ONE * (.4 + k)
 	var shown := 1.0 if current >= 3 else 0.0
 	var fm: StandardMaterial3D = fog.material_override
@@ -284,8 +292,8 @@ func tick(dt: float, clock: float) -> void:
 	if level > .5:
 		for a in game.actors:
 			var p: Vector3 = a.position
-			if p.x > -7.8 and p.x < 3.8 and p.z > -7.45 and p.z < -3.0 and p.y < .25 + level - .45:
-				a.put(Vector3(-3.7, 1.2, -1.1))
+			if p.x > -7.2 and p.x < -3.5 and p.z > -6.9 and p.z < 1.0 and p.y < FLOOR + level - .45:
+				a.put(Vector3(-1.5, .2, .6))
 				game.sfx.play("quack")
 				game.flash("Suya düştün!")
 
@@ -293,6 +301,6 @@ func tick(dt: float, clock: float) -> void:
 	if current >= 4:
 		var out := true
 		for a in game.actors:
-			out = out and a.position.x < -9.6 and a.position.z > 2.2 and a.position.z < 6.2
+			out = out and absf(a.position.x) < 2.2 and a.position.z > 7.0
 		if out:
 			game.win()

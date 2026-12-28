@@ -11,14 +11,15 @@ var puzzles: Array[Dictionary] = []  # {name, hint, auto: Callable}
 var current := 0
 var _wait := 0.0
 var back_z := -7.6  # kameranın arkaya gidebildiği sınır
+var fixed_cam := false  # küçük odalar: kamera bütün odayı görür, oyuncuyu hafifçe izler
 
 func load_scene(folder: String) -> void:
 	var room: Node3D = load(folder + "/banyo.glb").instantiate()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_texture = load(folder + "/banyo.jpg")
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	for m: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+		var mat := StandardMaterial3D.new()   # ışık dokuya pişmiş
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = load("%s/%s.jpg" % [folder, m.name])
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		m.material_override = mat
 	add_child(room)
 	for b: Array in JSON.parse_string(FileAccess.get_file_as_string(folder + "/duzen.json")).solids:

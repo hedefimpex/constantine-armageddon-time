@@ -2,15 +2,15 @@
 # Tek telefonlu deneme: birden fazla oyuncuda SIRADAKİ ile karakterler arasında geçilir (ağ henüz yok).
 extends Node3D
 
-const STAGES := [preload("res://stages/banyo/banyo.gd"), preload("res://stages/kanalizasyon/kanalizasyon.gd"), preload("res://stages/cocuk/cocuk.gd"), preload("res://stages/araba/araba.gd")]
-const STAGE_NAMES := ["Banyo", "Kanalizasyon", "Çocuk Odası", "Araba İçi"]
+const STAGES := [preload("res://stages/banyo/banyo.gd")]
+const STAGE_NAMES := ["Banyo"]
 
 var sfx := Sfx.new()
 var hud := Hud.new()
 var camera := Camera3D.new()
 var stage: Stage
 var stage_index := -1
-var stylized := true   # görsel tarz: stilize / klasik (seçim ekranından değişir)
+var stylized := false  # görsel tarz: stilize / klasik (seçim ekranından değişir)
 var travel: Transition   # bölümler arası balon yolculuğu
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
@@ -76,7 +76,7 @@ func _ready() -> void:
 		picked = clampi(cfg.get_value("oyuncu", "karakter", 0), 0, 9)
 		hud.count = clampi(cfg.get_value("oyuncu", "sayi", 1), 1, 4)
 		first = clampi(cfg.get_value("oyuncu", "bolum", 0), 0, STAGES.size() - 1)
-		stylized = cfg.get_value("oyuncu", "stilize", true)
+		stylized = cfg.get_value("oyuncu", "stilize", false)
 	load_stage(first)
 	choose()
 
@@ -101,6 +101,8 @@ func load_stage(i: int) -> void:
 	if stylized:
 		Style.apply(stage)
 	hud.stage_name = STAGE_NAMES[i]
+	hud.stage_count = STAGES.size()
+	camera.fov = 42.0 if stage.fixed_cam else 50.0
 	setup(picked, hud.count)
 
 # n oyuncu: ilki seçilen karakter, diğerleri sıradaki farklı karakterler
@@ -152,7 +154,7 @@ func reset() -> void:
 		actors[i].face = 0.0
 		actors[i].head = 0.0
 	yaw = 0.0
-	pitch = .52
+	pitch = .58 if stage.fixed_cam else .52
 	aimed = false
 	show_info()
 	hud.message(stage.title(), "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nSoldaki joystick ile yürü, boş yerde parmağını kaydırarak bak. ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
@@ -183,7 +185,7 @@ func depart(i: int) -> void:
 	hud.message("", "")
 	hud.cinema = true
 	hud.fade = 1.0
-	hud.caption = "Sıradaki bölüm: %s" % STAGE_NAMES[i]
+	hud.caption = ("Sıradaki bölüm: %s" if STAGES.size() > 1 else "Yeni tur: %s") % STAGE_NAMES[i]
 	travel = Transition.new(self, cast, i)
 	add_child(travel)
 	if stylized:
@@ -217,6 +219,9 @@ func turn(d: Vector2) -> void:
 		return
 	yaw -= d.x * .0065
 	pitch = clampf(pitch + d.y * .005, -.2, 1.25)
+	if stage.fixed_cam:
+		yaw = clampf(yaw, -.45, .45)
+		pitch = clampf(pitch, .48, 1.1)
 	idle = 0.0
 	if d.x != 0:
 		_cancel_behind()
@@ -334,6 +339,12 @@ func _drive(a: Actor) -> Array:
 func _follow(dt: float) -> void:
 	var hero := actors[me]
 	idle += dt
+	if stage.fixed_cam:
+		var want := Vector3(hero.position.x * .3, 2.3, hero.position.z * .25 - 1.7)
+		look = look.lerp(want, minf(1.0, dt * 4))
+		camera.position = look + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * 25.0
+		camera.look_at(look)
+		return
 	# kamera yalnız ileri doğru giderken arkaya geçer; yana ya da geriye yürürken dönmez
 	_track_back(hero)
 	var ahead := maxf(0.0, -hud.stick.y)

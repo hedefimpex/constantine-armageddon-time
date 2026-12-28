@@ -1,4 +1,4 @@
-# Balon geçişinden kareler alır (1 ve 4 oyuncu, iki yöne de) ve sıradaki bölümün yüklendiğini denetler.
+# Balon geçişinden kareler alır (1 ve 4 oyuncu) ve sıradaki bölümün yüklendiğini denetler.
 extends SceneTree
 
 func _init() -> void:
@@ -9,7 +9,7 @@ func _run(out: String) -> void:
 	root.add_child(game)
 	game.manual = true
 	await process_frame
-	for c: Array in [[0, 4, 1], [1, 4, 0], [0, 1, 1]]:
+	for c: Array in [[0, 4, 0], [0, 1, 0]]:
 		game.load_stage(c[0])
 		game.hud.selecting = false
 		game.setup(0, c[1])

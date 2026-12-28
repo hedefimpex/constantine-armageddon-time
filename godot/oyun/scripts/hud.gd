@@ -13,6 +13,7 @@ signal style_toggled
 var stylized := true
 
 var stage_name := "Banyo"
+var stage_count := 1
 var cinema := false  # geçiş sahnesi: kumanda gizli, dokunuş atlar
 var fade := 0.0      # ekran kararması 0..1
 var caption := ""
@@ -157,7 +158,7 @@ func _input(event: InputEvent) -> void:
 						count = n + 1
 				if style_box().has_point(p):
 					style_toggled.emit()
-				if stage_box().has_point(p):
+				if stage_count > 1 and stage_box().has_point(p):
 					next_stage.emit()
 				for i in Character.NAMES.size():
 					if card(i).has_point(p):
@@ -233,9 +234,10 @@ func _draw() -> void:
 			var b := count_box(n)
 			draw_rect(b, Color("#f39a2b") if count == n + 1 else Color("#4a3050"))
 			draw_string(font, b.position + Vector2(0, 23), str(n + 1), HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 18, Color("#fff0cf"))
-		var sb := stage_box()
-		draw_rect(sb, Color("#2f7ac6"))
-		draw_string(font, sb.position + Vector2(0, 22), "Bölüm: %s ›" % stage_name, HORIZONTAL_ALIGNMENT_CENTER, sb.size.x, 13, Color("#fff0cf"))
+		if stage_count > 1:
+			var sb := stage_box()
+			draw_rect(sb, Color("#2f7ac6"))
+			draw_string(font, sb.position + Vector2(0, 22), "Bölüm: %s ›" % stage_name, HORIZONTAL_ALIGNMENT_CENTER, sb.size.x, 13, Color("#fff0cf"))
 		var st := style_box()
 		draw_rect(st, Color("#8a4fb0") if stylized else Color("#4a3050"))
 		draw_string(font, st.position + Vector2(0, 21), "Görsel:", HORIZONTAL_ALIGNMENT_CENTER, st.size.x, 13, Color("#fff0cf"))

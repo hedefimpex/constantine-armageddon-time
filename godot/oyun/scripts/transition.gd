@@ -146,41 +146,15 @@ func _build_ground() -> void:
 			if rng.randf() < .6:
 				_add(ground, _box(Vector3(.22, .3, .05)), Color("#ffd27a"), at + Vector3(-.4 + (w % 2) * .8, h / 2 - .5 - (w / 2) * .8, .73), .5, 1.3)
 
+# varış yeri: yeni bölüm eklendikçe `next` numarasına göre çeşitlenir
 func _build_goal() -> void:
-	if next == 1:  # kanalizasyon: taş kapak deliği
-		var stone := _mat(Color.WHITE)
-		stone.albedo_texture = load("res://stages/kanalizasyon/tas_renk.jpg")
-		stone.uv1_triplanar = true
-		stone.uv1_scale = Vector3.ONE / 3.0
-		_add(goal, _box(Vector3(14, .6, 8)), Color.WHITE, Vector3(0, -.3, 0)).material_override = stone
-		_add(goal, _tube(1.9, .05), Color("#07140f"), Vector3(0, .03, 0), 1.0)
-		_add(goal, _ring(1.85, 2.3), Color("#8a5a3a"), Vector3(0, .08, 0), .5)
-		_add(goal, _ball(.6), Color("#50d0a0"), Vector3(0, -.45, 0), .4, 1.5)
-	elif next == 2:  # çocuk odası: halı, küpler, yatak
-		_add(goal, _box(Vector3(14, .6, 8)), Color("#b98048"), Vector3(0, -.3, 0))
-		_add(goal, _tube(2.4, .06), Color("#7a5aa8"), Vector3(0, .03, 0), 1.0)
-		for i in 3:
-			_add(goal, _box(Vector3(1.0, 1.0, 1.0)), [Color("#e2463a"), Color("#2f7ac6"), Color("#62a83a")][i], Vector3(2.8 + i * .9, .5 + (i % 2) * .4, 1.6 - i))
-		_add(goal, _box(Vector3(4.0, 1.0, 2.6)), Color("#d8556a"), Vector3(-3.6, .5, -1.2))
-		_add(goal, _box(Vector3(1.0, .4, 2.0)), Color("#f6f1ea"), Vector3(-5.0, 1.2, -1.2))
-	elif next == 3:  # araba: yolda tavanı açık oyuncak araba
-		_add(goal, _box(Vector3(16, .6, 8)), Color("#55535c"), Vector3(0, -.3, 0))
-		for i in 6:
-			_add(goal, _box(Vector3(1.3, .05, .25)), Color.WHITE, Vector3(-6.5 + i * 2.6, .03, 2.8))
-		_add(goal, _box(Vector3(6.0, 1.0, 3.0)), Color("#2f7ac6"), Vector3(0, 1.0, 0), .3)
-		_add(goal, _box(Vector3(3.2, .9, 2.8)), Color("#9fd0f0"), Vector3(-.3, 1.9, 0), .2)
-		_add(goal, _box(Vector3(1.6, .06, 1.6)), Color("#1c1a22"), Vector3(-.3, 2.38, 0))
-		for x: float in [-2.0, 2.0]:
-			for z: float in [-1.5, 1.5]:
-				_add(goal, _tube(.65, .5), Color("#1c1a22"), Vector3(x, .65, z)).rotation.x = PI / 2
-	else:          # banyo: köpüklü küvet
-		_add(goal, _box(Vector3(14, .6, 8)), Color("#8fbcb4"), Vector3(0, -.3, 0), .3)
-		for z: float in [-2.0, 2.0]:
-			_add(goal, _box(Vector3(5.6, 1.2, .5)), Color("#f6f1ea"), Vector3(0, .6, z), .2)
-		for x: float in [-2.6, 2.6]:
-			_add(goal, _box(Vector3(.5, 1.2, 4.0)), Color("#f6f1ea"), Vector3(x, .6, 0), .2)
-		for i in 26:
-			_add(goal, _ball(.3 + (i % 3) * .12), Color("#eaf6ff"), Vector3(sin(i * 2.4) * 2.0, .55, cos(i * 1.7) * 1.4), .3)
+	_add(goal, _box(Vector3(14, .6, 8)), Color("#8fbcb4"), Vector3(0, -.3, 0), .3)   # köpüklü küvet
+	for z: float in [-2.0, 2.0]:
+		_add(goal, _box(Vector3(5.6, 1.2, .5)), Color("#f6f1ea"), Vector3(0, .6, z), .2)
+	for x: float in [-2.6, 2.6]:
+		_add(goal, _box(Vector3(.5, 1.2, 4.0)), Color("#f6f1ea"), Vector3(x, .6, 0), .2)
+	for i in 26:
+		_add(goal, _ball(.3 + (i % 3) * .12), Color("#eaf6ff"), Vector3(sin(i * 2.4) * 2.0, .55, cos(i * 1.7) * 1.4), .3)
 
 func _build_sky() -> void:
 	_add(self, _ball(1.6), Color("#fff1cf"), Vector3(9, 11, -24), 1.0, 1.1)

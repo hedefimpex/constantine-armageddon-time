@@ -6,7 +6,7 @@ Kumanda: solda joystick (ekrana göre yön, hafif itince yavaş), sağda ZIPLA /
 
 - `scripts/main.gd` kumanda, kamera, oyuncular · `scripts/actor.gd` oyuncu hareketi
 - `scripts/stage.gd` bölüm tabanı (bulmaca zinciri, plaka, yardımcılar)
-- `stages/banyo/` banyo bulmacaları, pişmiş sahne (`banyo.glb`, `banyo.jpg`) ve çarpışma kutuları (`duzen.json`)
+- `stages/banyo/` banyo bulmacaları, pişmiş sahne (`banyo.glb`, parça başına `.jpg` doku) ve çarpışma kutuları (`duzen.json`)
 - `blender/banyo.py <godot/oyun/stages/banyo>` sahneyi yeniden üretir
 - Test: `godot --path . -s test/test.gd -- <klasör>` bölümü 1 ve 4 oyuncuyla baştan sona oynar
 
@@ -14,15 +14,9 @@ Geçici test ayarı: `scripts/main.gd` içindeki `bots := true` ile yalnız 1. o
 
 ## Bölümler
 
-Seçim ekranının sağ üstündeki düğme bölümü değiştirir; bölüm bitince dokunuş sıradakine geçirir.
-
-1. **Banyo**: tıpa, iki pedal, ördekten sıçrama, renk şifresi.
-2. **Kanalizasyon** (`stages/kanalizasyon/`): vana (su iner, köprü çıkar), iki plaka, süreli kapak, fare tuzağı.
-   Sahne kodla kurulur, taş dokusu `godot/dokular/kanalizasyon/tas.py` ile üretilir. Test: `test/kanal.gd`.
-3. **Çocuk Odası** (`stages/cocuk/`): küplerden basamak, yataktan zıplayıp lamba, oyuncak trenle legoları geçme,
-   uyuyan kediyi uyandırmadan anahtar (joystick’i az iterek yavaş yürünür). Test: `test/cocuk.gd`.
-4. **Araba İçi** (`stages/araba/`): radyoyu yeşil istasyona getirme, emniyet kemeri asansörü, kasislerde zıplama,
-   cam kolunu hızlı çevirme. Test: `test/araba.gd`.
+Şu an yalnız **Banyo** var: klozetin üstündeki tıpa, iki pedal, ördekten sıçrama, renk şifresi.
+Sahne kullanıcının referans görseline göre kurulu (`blender/banyo.py`); kamera bütün odayı görür.
+Kanalizasyon, Çocuk Odası ve Araba İçi yeniden yapılandırılacak; eski hâlleri git geçmişinde (`ed61436`).
 
 Bölüm bitince dokunuşla balon yolculuğu başlar (`scripts/transition.gd`, ~10 sn, dokunarak atlanır). Test: `test/gecis.gd`.
 
@@ -37,3 +31,4 @@ Tink (1), Timber (2), Alder (4) ve Mochi (9), başka yerde üretilen GLB modelle
 Seçim ekranının solundaki **Görsel** düğmesi stilize / klasik arasında geçer (`scripts/style.gd`):
 kademeli gölge, kenar ışığı, şişirilmiş arka yüzlerle dış hat ve biraz daha canlı renk.
 Derinlik dokusuyla tam ekran çizgi denendi, mobil çizicide MSAA açıkken derinlik okunamadığı için bırakıldı.
+Varsayılan **Klasik**; pişmiş sahneye dış hat uygulanmaz.

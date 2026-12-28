@@ -25,9 +25,9 @@ static func apply(root: Node, width := 0.028) -> void:
 		var m := node.material_override as StandardMaterial3D
 		if m == null or m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.cull_mode != BaseMaterial3D.CULL_BACK:
 			continue
-		m.next_pass = line(width)
 		if m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
-			continue  # pişmiş sahne: ışığı dokusunda
+			continue  # pişmiş sahne: ışığı ve çizgisi dokusunda
+		m.next_pass = line(width)
 		m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 		m.specular_mode = BaseMaterial3D.SPECULAR_TOON
 		m.roughness_texture = null
