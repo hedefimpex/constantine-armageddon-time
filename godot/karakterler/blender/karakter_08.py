@@ -364,5 +364,5 @@ def build(parent):
     return root
 
 AO_TABAN = .85
-NO, SCALE, MID, CLOSE, PSCALE, PMID = 8, 3.65, Z(254), Z(140), 2.55, Z(140)
+NO, SCALE, MID, CLOSE, PSCALE, PMID = 8, 3.65, Z(254), Z(140), 2.95, Z(140)
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "referans_ortak.py")).read())
