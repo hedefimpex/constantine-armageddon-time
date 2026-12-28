@@ -156,6 +156,13 @@ func _build_goal() -> void:
 		_add(goal, _tube(1.9, .05), Color("#07140f"), Vector3(0, .03, 0), 1.0)
 		_add(goal, _ring(1.85, 2.3), Color("#8a5a3a"), Vector3(0, .08, 0), .5)
 		_add(goal, _ball(.6), Color("#50d0a0"), Vector3(0, -.45, 0), .4, 1.5)
+	elif next == 2:  # çocuk odası: halı, küpler, yatak
+		_add(goal, _box(Vector3(14, .6, 8)), Color("#b98048"), Vector3(0, -.3, 0))
+		_add(goal, _tube(2.4, .06), Color("#7a5aa8"), Vector3(0, .03, 0), 1.0)
+		for i in 3:
+			_add(goal, _box(Vector3(1.0, 1.0, 1.0)), [Color("#e2463a"), Color("#2f7ac6"), Color("#62a83a")][i], Vector3(2.8 + i * .9, .5 + (i % 2) * .4, 1.6 - i))
+		_add(goal, _box(Vector3(4.0, 1.0, 2.6)), Color("#d8556a"), Vector3(-3.6, .5, -1.2))
+		_add(goal, _box(Vector3(1.0, .4, 2.0)), Color("#f6f1ea"), Vector3(-5.0, 1.2, -1.2))
 	else:          # banyo: köpüklü küvet
 		_add(goal, _box(Vector3(14, .6, 8)), Color("#8fbcb4"), Vector3(0, -.3, 0), .3)
 		for z: float in [-2.0, 2.0]:

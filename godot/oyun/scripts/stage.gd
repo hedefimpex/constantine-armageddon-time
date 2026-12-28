@@ -10,6 +10,7 @@ var solids: Array[Solid] = []
 var puzzles: Array[Dictionary] = []  # {name, hint, auto: Callable}
 var current := 0
 var _wait := 0.0
+var back_z := -7.6  # kameranın arkaya gidebildiği sınır
 
 func load_scene(folder: String) -> void:
 	var room: Node3D = load(folder + "/banyo.glb").instantiate()

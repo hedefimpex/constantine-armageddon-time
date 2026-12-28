@@ -226,7 +226,7 @@ func _draw() -> void:
 			draw_string(font, b.position + Vector2(0, 23), str(n + 1), HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 18, Color("#fff0cf"))
 		var sb := stage_box()
 		draw_rect(sb, Color("#2f7ac6"))
-		draw_string(font, sb.position + Vector2(0, 22), "Bölüm: %s ›" % stage_name, HORIZONTAL_ALIGNMENT_CENTER, sb.size.x, 14, Color("#fff0cf"))
+		draw_string(font, sb.position + Vector2(0, 22), "Bölüm: %s ›" % stage_name, HORIZONTAL_ALIGNMENT_CENTER, sb.size.x, 13, Color("#fff0cf"))
 		if _portraits.is_empty():
 			for i in Character.NAMES.size():
 				_portraits.append(Character.portrait(i))

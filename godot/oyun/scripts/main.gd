@@ -2,8 +2,8 @@
 # Tek telefonlu deneme: birden fazla oyuncuda SIRADAKİ ile karakterler arasında geçilir (ağ henüz yok).
 extends Node3D
 
-const STAGES := [preload("res://stages/banyo/banyo.gd"), preload("res://stages/kanalizasyon/kanalizasyon.gd")]
-const STAGE_NAMES := ["Banyo", "Kanalizasyon"]
+const STAGES := [preload("res://stages/banyo/banyo.gd"), preload("res://stages/kanalizasyon/kanalizasyon.gd"), preload("res://stages/cocuk/cocuk.gd")]
+const STAGE_NAMES := ["Banyo", "Kanalizasyon", "Çocuk Odası"]
 
 var sfx := Sfx.new()
 var hud := Hud.new()
@@ -330,7 +330,7 @@ func _follow(dt: float) -> void:
 	while d < 10:
 		var p := look + dir * d
 		# duvarlar kameranın dışarı çıkmasını engeller
-		if p.z < -7.6 or p.x < -10.6 or p.x > 10.6 or p.z > 14:
+		if p.z < stage.back_z or p.x < -10.6 or p.x > 10.6 or p.z > 14:
 			dist = maxf(3.0, d - .3)
 			break
 		d += .25
