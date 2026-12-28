@@ -113,6 +113,7 @@ func setup(character: int, n: int) -> void:
 	for i in n:
 		var a := Actor.new((character + i * 3) % Character.NAMES.size())
 		add_child(a)
+		a.scale = Vector3.ONE * (1.35 if stage.fixed_cam else 1.0)  # bütün oda görünürken seçilsinler (çarpışma aynı)
 		actors.append(a)
 		if stylized:
 			Style.apply(a, .045)  # karakter modeli 0.63 ölçekli

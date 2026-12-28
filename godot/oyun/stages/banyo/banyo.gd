@@ -100,7 +100,7 @@ func build() -> void:
 	soap = part(box(Vector3(.75, .45, 1.1)), Color("#f29ab0"), SOAP_HOME, null, .2)
 	# ayna: buğu + şifre
 	for i in 3:
-		var s := part(sphere(.45), Color.WHITE, Vector3(8.9, 5.9, -2.15 + i * 1.15))
+		var s := part(sphere(.45), Color.WHITE, Vector3(8.9, 4.85, -2.15 + i * 1.15))
 		s.scale = Vector3(.18, 1, 1)
 		symbols.append(s)
 	fog = part(box(Vector3(.06, 3.35, 3.7)), Color(.88, .92, .95, .96), Vector3(8.78, 5.9, -1.0), null, .9)
@@ -229,7 +229,7 @@ func tick(dt: float, clock: float) -> void:
 	stream.scale.y = 3.05 - top
 	stream.position.y = (3.05 + top) / 2
 	if foam:
-		foam.position.y = top + sin(clock * 1.7) * .02   # köpük suyun yüzünde
+		foam.position.y = top + .12 + sin(clock * 1.7) * .02   # köpük suyun yüzünde
 
 	# ördek suyun üstünde gezer
 	var dz := -2.85 + sin(clock * .45) * 2.8
@@ -304,3 +304,10 @@ func tick(dt: float, clock: float) -> void:
 			out = out and absf(a.position.x) < 2.2 and a.position.z > 7.0
 		if out:
 			game.win()
+
+# oda ışığı dokuda; bu ayar yalnız karakterleri ve hareketli nesneleri sıcak ışığa uydurur
+func mood(env: Environment, sun: DirectionalLight3D) -> void:
+	env.ambient_light_color = Color("#ffe0c4")
+	env.ambient_light_energy = 1.0
+	sun.light_color = Color("#ffd9b0")
+	sun.light_energy = 1.3
