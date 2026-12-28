@@ -29,6 +29,14 @@ var look := Vector3(0, 1.4, 3)
 var cam_dist := 10.0
 var _flash := 0.0
 
+# geriye 3 adım yürününce kamera karakterin arkasına geçer
+const BACK_DISTANCE := 3.0 * PI / 3.4   # 3 adım (yürüme canlandırmasında bir adım PI/3.4 birim)
+var _back := 0.0              # geriye yürünen yol
+var _walked := 0.0
+var behind := false           # kamera arkaya dönüyor / döndü; joystick eski yönüne göre okunur
+var _behind_yaw := 0.0
+var _behind_stick := Vector2.ZERO
+
 func _ready() -> void:
 	add_child(sfx)
 	var env := Environment.new()
@@ -96,6 +104,7 @@ func choose() -> void:
 	hud.selecting = true
 
 func reset() -> void:
+	_cancel_behind()
 	stage.reset()
 	won = false
 	started = false
@@ -126,6 +135,7 @@ func next_player() -> void:
 	if bots:
 		return
 	me = (me + 1) % actors.size()
+	_cancel_behind()
 	hud.release_all()
 	idle = 0.0
 	aimed = false
@@ -139,6 +149,7 @@ func turn(d: Vector2) -> void:
 	pitch = clampf(pitch + d.y * .005, -.2, 1.25)
 	idle = 0.0
 	if d.x != 0:
+		_cancel_behind()
 		actors[me].head = yaw + PI
 		aimed = true
 
@@ -203,9 +214,33 @@ func step(dt: float) -> void:
 
 # joystick yönü ekrana göredir: yukarı = kameranın baktığı yön
 func stick_world(s: Vector2) -> Vector2:
-	var forward := Vector2(sin(yaw + PI), cos(yaw + PI))
-	var right := Vector2(cos(yaw), -sin(yaw))
+	var frame := _behind_yaw if behind else yaw
+	var forward := Vector2(sin(frame + PI), cos(frame + PI))
+	var right := Vector2(cos(frame), -sin(frame))
 	return (right * s.x - forward * s.y).limit_length()
+
+func _cancel_behind() -> void:
+	behind = false
+	_back = 0.0
+
+func _track_back(hero: Actor) -> void:
+	var gone := clampf(hero.walked - _walked, 0.0, .5)
+	_walked = hero.walked
+	var s := hud.stick
+	if s == Vector2.ZERO:
+		_cancel_behind()
+	elif behind:
+		# parmak belirgin biçimde başka yöne kayınca yeni kamera açısına geçilir
+		if absf(s.angle_to(_behind_stick)) > .7:
+			_cancel_behind()
+	elif s.y > .35 and absf(s.x) < s.y:
+		_back += gone
+		if _back >= BACK_DISTANCE:
+			behind = true
+			_behind_yaw = yaw
+			_behind_stick = s
+	else:
+		_back = 0.0
 
 # otomatik oyuncu: bölümün söylediği yere yürür, takılırsa zıplar
 func _drive(a: Actor) -> Array:
@@ -224,8 +259,12 @@ func _follow(dt: float) -> void:
 	var hero := actors[me]
 	idle += dt
 	# kamera yalnız ileri doğru giderken arkaya geçer; yana ya da geriye yürürken dönmez
+	_track_back(hero)
 	var ahead := maxf(0.0, -hud.stick.y)
-	if started and not won and aimed and idle > 2 and ahead > 0:
+	if behind and started and not won:
+		var turn_by := angle_difference(yaw, hero.head + PI)
+		yaw += clampf(turn_by * minf(1.0, dt * 4.0), -dt * 3.5, dt * 3.5)
+	elif started and not won and aimed and idle > 2 and ahead > 0:
 		var d := angle_difference(yaw, hero.head + PI)
 		yaw += clampf(d * minf(1.0, dt * 2.0), -dt * 2.2, dt * 2.2) * ahead
 	look = look.lerp(hero.position + Vector3(0, 1.4, 0), minf(1.0, dt * 8))
