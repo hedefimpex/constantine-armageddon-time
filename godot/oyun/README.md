@@ -25,3 +25,9 @@ Seçim ekranının sağ üstündeki düğme bölümü değiştirir; bölüm biti
    cam kolunu hızlı çevirme. Test: `test/araba.gd`.
 
 Bölüm bitince dokunuşla balon yolculuğu başlar (`scripts/transition.gd`, ~10 sn, dokunarak atlanır). Test: `test/gecis.gd`.
+
+## Dışarıda üretilen karakterler
+
+Tink (1), Timber (2), Alder (4) ve Mochi (9), başka yerde üretilen GLB modellerinden
+`godot/karakterler/blender/ice_aktar.py` ile çevrildi (kaynak dosyalar büyük olduğu için depoda değil).
+`karakter_01/02/04/09.py` betikleri yeniden çalıştırılırsa bu modellerin üzerine yazar.
