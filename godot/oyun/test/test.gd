@@ -61,6 +61,7 @@ func _run() -> void:
 	game.bots = false
 	await process_frame
 	await process_frame
+	game.load_stage(0)
 	_steps(30)
 	await _shot("secim")
 	for n in [1, 4]:

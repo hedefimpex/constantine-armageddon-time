@@ -2,12 +2,16 @@
 # Tek telefonlu deneme: birden fazla oyuncuda SIRADAKİ ile karakterler arasında geçilir (ağ henüz yok).
 extends Node3D
 
-const StageScript := preload("res://stages/banyo/banyo.gd")
+const STAGES := [preload("res://stages/banyo/banyo.gd"), preload("res://stages/kanalizasyon/kanalizasyon.gd")]
+const STAGE_NAMES := ["Banyo", "Kanalizasyon"]
 
 var sfx := Sfx.new()
 var hud := Hud.new()
 var camera := Camera3D.new()
 var stage: Stage
+var stage_index := -1
+var env := Environment.new()
+var sun := DirectionalLight3D.new()
 var actors: Array[Actor] = []
 var me := 0
 var bots := true                # GEÇİCİ test ayarı: sen 1. oyuncusun, diğerleri otomatik
@@ -39,7 +43,6 @@ var _behind_stick := Vector2.ZERO
 
 func _ready() -> void:
 	add_child(sfx)
-	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#171026")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -48,15 +51,8 @@ func _ready() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("#ffe6c4")
-	sun.light_energy = .9
 	sun.rotation = Vector3(-.9, -.35, 0)
 	add_child(sun)
-	stage = StageScript.new()
-	stage.game = self
-	add_child(stage)
-	stage.build()
 	camera.fov = 50
 	camera.near = .1
 	camera.far = 100
@@ -67,14 +63,35 @@ func _ready() -> void:
 	hud.started_touch.connect(start)
 	hud.looked.connect(turn)
 	hud.picked.connect(_pick)
+	hud.next_stage.connect(func(): load_stage((stage_index + 1) % STAGES.size()))
 	hud.change_character.connect(choose)
 	hud.next_player.connect(next_player)
 	var cfg := ConfigFile.new()
+	var first := 0
 	if cfg.load("user://secim.cfg") == OK:
 		picked = clampi(cfg.get_value("oyuncu", "karakter", 0), 0, 9)
 		hud.count = clampi(cfg.get_value("oyuncu", "sayi", 1), 1, 4)
-	setup(picked, hud.count)
+		first = clampi(cfg.get_value("oyuncu", "bolum", 0), 0, STAGES.size() - 1)
+	load_stage(first)
 	choose()
+
+func load_stage(i: int) -> void:
+	if stage:
+		stage.free()
+	stage_index = i
+	# varsayılan ışık; bölüm kendi havasını verebilir
+	env.background_color = Color("#171026")
+	env.ambient_light_color = Color("#c9c4e8")
+	env.ambient_light_energy = .55
+	sun.light_color = Color("#ffe6c4")
+	sun.light_energy = .9
+	stage = STAGES[i].new()
+	stage.game = self
+	add_child(stage)
+	stage.build()
+	stage.mood(env, sun)
+	hud.stage_name = STAGE_NAMES[i]
+	setup(picked, hud.count)
 
 # n oyuncu: ilki seçilen karakter, diğerleri sıradaki farklı karakterler
 func setup(character: int, n: int) -> void:
@@ -93,6 +110,7 @@ func _pick(i: int) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("oyuncu", "karakter", i)
 	cfg.set_value("oyuncu", "sayi", hud.count)
+	cfg.set_value("oyuncu", "bolum", stage_index)
 	cfg.save("user://secim.cfg")
 	setup(i, hud.count)
 	hud.selecting = false
@@ -119,7 +137,7 @@ func reset() -> void:
 	pitch = .52
 	aimed = false
 	show_info()
-	hud.message("Banyo", "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nSoldaki joystick ile yürü, boş yerde parmağını kaydırarak bak. ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
+	hud.message(stage.title(), "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nSoldaki joystick ile yürü, boş yerde parmağını kaydırarak bak. ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
 
 func start() -> void:
 	if hud.selecting:
@@ -127,7 +145,8 @@ func start() -> void:
 	if won:
 		if clock - won_at < 1.5:
 			return
-		reset()
+		load_stage((stage_index + 1) % STAGES.size())   # sıradaki bölüme geç
+		return
 	started = true
 	hud.message("", "")
 
@@ -167,7 +186,7 @@ func win() -> void:
 	won = true
 	won_at = clock
 	sfx.play("win")
-	hud.message("Banyodan çıktınız!", "%d oyuncu · %d sn\nYeniden oynamak için dokun." % [actors.size(), int(time)])
+	hud.message(stage.win_title(), "%d oyuncu · %d sn\nSıradaki bölüm için dokun." % [actors.size(), int(time)])
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:

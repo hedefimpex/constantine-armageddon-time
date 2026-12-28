@@ -7,6 +7,9 @@ signal looked(delta: Vector2)
 signal picked(index: int)
 signal change_character
 signal next_player
+signal next_stage
+
+var stage_name := "Banyo"
 
 var count := 1     # oyuncu sayısı (seçim ekranı)
 var players := 1
@@ -142,6 +145,8 @@ func _input(event: InputEvent) -> void:
 				for n in 4:
 					if count_box(n).has_point(p):
 						count = n + 1
+				if stage_box().has_point(p):
+					next_stage.emit()
 				for i in Character.NAMES.size():
 					if card(i).has_point(p):
 						picked.emit(i)
@@ -177,6 +182,10 @@ func _input(event: InputEvent) -> void:
 func count_box(n: int) -> Rect2:
 	return Rect2(size.x / 2 + 40 + n * 46, 8, 40, 32)
 
+# seçim ekranında bölüm değiştirme kutusu (sağ üst)
+func stage_box() -> Rect2:
+	return Rect2(size.x / 2 + 236, 8, 168, 32)
+
 # seçim ekranındaki i. kartın yeri (5 x 2)
 func card(i: int) -> Rect2:
 	var cw := minf(128.0, (size.x - 90) / 5)
@@ -200,6 +209,9 @@ func _draw() -> void:
 			var b := count_box(n)
 			draw_rect(b, Color("#f39a2b") if count == n + 1 else Color("#4a3050"))
 			draw_string(font, b.position + Vector2(0, 23), str(n + 1), HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 18, Color("#fff0cf"))
+		var sb := stage_box()
+		draw_rect(sb, Color("#2f7ac6"))
+		draw_string(font, sb.position + Vector2(0, 22), "Bölüm: %s ›" % stage_name, HORIZONTAL_ALIGNMENT_CENTER, sb.size.x, 14, Color("#fff0cf"))
 		if _portraits.is_empty():
 			for i in Character.NAMES.size():
 				_portraits.append(Character.portrait(i))

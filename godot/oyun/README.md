@@ -11,3 +11,11 @@ Kumanda: solda joystick (ekrana göre yön, hafif itince yavaş), sağda ZIPLA /
 - Test: `godot --path . -s test/test.gd -- <klasör>` bölümü 1 ve 4 oyuncuyla baştan sona oynar
 
 Geçici test ayarı: `scripts/main.gd` içindeki `bots := true` ile yalnız 1. oyuncuyu sen yönetirsin; diğerleri otomatik yardım eder. `false` yapınca SIRADAKİ ile elle geçiş geri gelir.
+
+## Bölümler
+
+Seçim ekranının sağ üstündeki düğme bölümü değiştirir; bölüm bitince dokunuş sıradakine geçirir.
+
+1. **Banyo**: tıpa, iki pedal, ördekten sıçrama, renk şifresi.
+2. **Kanalizasyon** (`stages/kanalizasyon/`): vana (su iner, köprü çıkar), iki plaka, süreli kapak, fare tuzağı.
+   Sahne kodla kurulur, taş dokusu `godot/dokular/kanalizasyon/tas.py` ile üretilir. Test: `test/kanal.gd`.

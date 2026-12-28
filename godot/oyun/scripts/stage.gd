@@ -97,6 +97,9 @@ func pressed(at: Vector3) -> bool:
 	return false
 
 # --- bölümlerin doldurduğu kısım ---
+func title() -> String: return "Banyo"
+func win_title() -> String: return "Banyodan çıktınız!"
+func mood(_env: Environment, _sun: DirectionalLight3D) -> void: pass
 func build() -> void: pass
 func reset() -> void: pass
 func tick(_dt: float, _clock: float) -> void: pass
