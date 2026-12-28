@@ -163,6 +163,16 @@ func _build_goal() -> void:
 			_add(goal, _box(Vector3(1.0, 1.0, 1.0)), [Color("#e2463a"), Color("#2f7ac6"), Color("#62a83a")][i], Vector3(2.8 + i * .9, .5 + (i % 2) * .4, 1.6 - i))
 		_add(goal, _box(Vector3(4.0, 1.0, 2.6)), Color("#d8556a"), Vector3(-3.6, .5, -1.2))
 		_add(goal, _box(Vector3(1.0, .4, 2.0)), Color("#f6f1ea"), Vector3(-5.0, 1.2, -1.2))
+	elif next == 3:  # araba: yolda tavanı açık oyuncak araba
+		_add(goal, _box(Vector3(16, .6, 8)), Color("#55535c"), Vector3(0, -.3, 0))
+		for i in 6:
+			_add(goal, _box(Vector3(1.3, .05, .25)), Color.WHITE, Vector3(-6.5 + i * 2.6, .03, 2.8))
+		_add(goal, _box(Vector3(6.0, 1.0, 3.0)), Color("#2f7ac6"), Vector3(0, 1.0, 0), .3)
+		_add(goal, _box(Vector3(3.2, .9, 2.8)), Color("#9fd0f0"), Vector3(-.3, 1.9, 0), .2)
+		_add(goal, _box(Vector3(1.6, .06, 1.6)), Color("#1c1a22"), Vector3(-.3, 2.38, 0))
+		for x: float in [-2.0, 2.0]:
+			for z: float in [-1.5, 1.5]:
+				_add(goal, _tube(.65, .5), Color("#1c1a22"), Vector3(x, .65, z)).rotation.x = PI / 2
 	else:          # banyo: köpüklü küvet
 		_add(goal, _box(Vector3(14, .6, 8)), Color("#8fbcb4"), Vector3(0, -.3, 0), .3)
 		for z: float in [-2.0, 2.0]:

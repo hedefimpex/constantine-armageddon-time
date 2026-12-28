@@ -38,6 +38,7 @@ var _bot_done := false
 
 func title() -> String: return "Kanalizasyon"
 func win_title() -> String: return "Kanalizasyondan çıktınız!"
+func done_text() -> String: return "Boru açıldı! Herkes borunun önüne"
 
 func mood(env: Environment, sun: DirectionalLight3D) -> void:
 	env.background_color = Color("#06090a")

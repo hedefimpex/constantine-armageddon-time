@@ -2,8 +2,8 @@
 # Tek telefonlu deneme: birden fazla oyuncuda SIRADAKİ ile karakterler arasında geçilir (ağ henüz yok).
 extends Node3D
 
-const STAGES := [preload("res://stages/banyo/banyo.gd"), preload("res://stages/kanalizasyon/kanalizasyon.gd"), preload("res://stages/cocuk/cocuk.gd")]
-const STAGE_NAMES := ["Banyo", "Kanalizasyon", "Çocuk Odası"]
+const STAGES := [preload("res://stages/banyo/banyo.gd"), preload("res://stages/kanalizasyon/kanalizasyon.gd"), preload("res://stages/cocuk/cocuk.gd"), preload("res://stages/araba/araba.gd")]
+const STAGE_NAMES := ["Banyo", "Kanalizasyon", "Çocuk Odası", "Araba İçi"]
 
 var sfx := Sfx.new()
 var hud := Hud.new()
@@ -17,6 +17,7 @@ var actors: Array[Actor] = []
 var me := 0
 var bots := true                # GEÇİCİ test ayarı: sen 1. oyuncusun, diğerleri otomatik
 var _stuck := {}
+var _last := {}   # otomatik oyuncunun önceki yeri (duvara dayanınca hızı sıfırlanmaz)
 var picked := 0
 
 var started := false
@@ -304,7 +305,9 @@ func _drive(a: Actor) -> Array:
 	var d := Vector2(goal.x - a.position.x, goal.z - a.position.z)
 	if d.length() < .3:
 		return [Vector2.ZERO, false]
-	var moving := Vector2(a.vel.x, a.vel.z).length() > 1.0
+	var was: Vector3 = _last.get(a, Vector3.INF)
+	_last[a] = a.position
+	var moving := Vector2(a.position.x - was.x, a.position.z - was.z).length() > .015
 	_stuck[a] = 0 if moving else _stuck.get(a, 0) + 1
 	var hop: bool = _stuck[a] > 12 and a.ground != null
 	if hop:

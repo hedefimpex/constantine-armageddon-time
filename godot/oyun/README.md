@@ -21,5 +21,7 @@ Seçim ekranının sağ üstündeki düğme bölümü değiştirir; bölüm biti
    Sahne kodla kurulur, taş dokusu `godot/dokular/kanalizasyon/tas.py` ile üretilir. Test: `test/kanal.gd`.
 3. **Çocuk Odası** (`stages/cocuk/`): küplerden basamak, yataktan zıplayıp lamba, oyuncak trenle legoları geçme,
    uyuyan kediyi uyandırmadan anahtar (joystick’i az iterek yavaş yürünür). Test: `test/cocuk.gd`.
+4. **Araba İçi** (`stages/araba/`): radyoyu yeşil istasyona getirme, emniyet kemeri asansörü, kasislerde zıplama,
+   cam kolunu hızlı çevirme. Test: `test/araba.gd`.
 
 Bölüm bitince dokunuşla balon yolculuğu başlar (`scripts/transition.gd`, ~10 sn, dokunarak atlanır). Test: `test/gecis.gd`.

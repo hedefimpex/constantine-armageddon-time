@@ -49,7 +49,7 @@ func update(dt: float, clock: float) -> void:
 
 func info() -> String:
 	if current >= puzzles.size():
-		return "Kapı açıldı! Herkes kapıya"
+		return done_text()
 	var p := puzzles[current]
 	return "%d/4 %s · %s" % [current + 1, p.name, p.hint if active(current) else "kendiliğinden çözülüyor…"]
 
@@ -100,6 +100,7 @@ func pressed(at: Vector3) -> bool:
 # --- bölümlerin doldurduğu kısım ---
 func title() -> String: return "Banyo"
 func win_title() -> String: return "Banyodan çıktınız!"
+func done_text() -> String: return "Kapı açıldı! Herkes kapıya"
 func mood(_env: Environment, _sun: DirectionalLight3D) -> void: pass
 func build() -> void: pass
 func reset() -> void: pass
