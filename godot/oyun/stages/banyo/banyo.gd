@@ -46,7 +46,7 @@ func bot_goal(i: int) -> Vector3:
 		if not _bot_done:
 			# sen mavi pedala gidersen yardımcı kırmızıya geçer
 			return PEDALS[0] if near(hero, PEDALS[1], 2.2) else PEDALS[1]
-	var spot := Vector3(clampf(hero.position.x + (k - 1) * 1.6, -8.0, 6.0), 0, clampf(hero.position.z + 2.0, .6, 6.5))
+	var spot := Vector3(clampf(hero.position.x, -6.4, 4.4) + (k - 1) * 1.6, 0, clampf(hero.position.z + 2.0, .6, 6.5))
 	for b: Vector3 in BUTTONS:
 		var away := Vector2(spot.x - b.x, spot.z - b.z)
 		if away.length() < 1.6:
