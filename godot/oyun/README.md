@@ -8,3 +8,5 @@ Ağ henüz yok: tek telefonda SIRADAKİ ile karakter değiştirilerek denenir.
 - `stages/banyo/` banyo bulmacaları, pişmiş sahne (`banyo.glb`, `banyo.jpg`) ve çarpışma kutuları (`duzen.json`)
 - `blender/banyo.py <godot/oyun/stages/banyo>` sahneyi yeniden üretir
 - Test: `godot --path . -s test/test.gd -- <klasör>` bölümü 1 ve 4 oyuncuyla baştan sona oynar
+
+Geçici test ayarı: `scripts/main.gd` içindeki `bots := true` ile yalnız 1. oyuncuyu sen yönetirsin; diğerleri otomatik yardım eder. `false` yapınca SIRADAKİ ile elle geçiş geri gelir.

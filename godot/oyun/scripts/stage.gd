@@ -103,3 +103,8 @@ func tick(_dt: float, _clock: float) -> void: pass
 func use_label(_a: Actor) -> String: return ""
 func use(_a: Actor) -> void: pass
 func spawn(_i: int) -> Vector3: return Vector3.ZERO
+
+# otomatik oyuncunun gitmek istediği yer; varsayılan: seni takip eder
+func bot_goal(i: int) -> Vector3:
+	var hero: Actor = game.actors[game.me]
+	return hero.position + Vector3((i - 2) * 1.4, 0, 1.8)

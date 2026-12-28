@@ -58,6 +58,7 @@ func _check(name: String) -> void:
 
 func _run() -> void:
 	game.manual = true
+	game.bots = false
 	await process_frame
 	await process_frame
 	_steps(30)
@@ -154,4 +155,65 @@ func _run() -> void:
 		_steps(30)
 		print(" kazandi ", game.won)
 		await _shot("son4")
+	await _bots()
 	quit()
+
+func _wait(until: Callable, limit := 900) -> bool:
+	game.wish_world = Vector2.ZERO
+	for i in limit:
+		if until.call():
+			return true
+		game.step(1.0 / 60)
+	return false
+
+# otomatik yardımcılarla: yalnız 1. oyuncu yönetilir
+func _bots() -> void:
+	for n in [2, 4]:
+		game.bots = true
+		game.hud.selecting = false
+		game.setup(0, n)
+		game.start()
+		print("--- otomatik, oyuncu ", n)
+		_steps(60)
+		_go(6.6, .8)
+		_go(8.6, .8, 1.5)
+		_use()
+		_go(-3.7, .8)
+		_go(-3.7, -1.1, 1.15)
+		_go(-3.6, -2.7, 2.2)
+		_go(-2.0, -4.4)
+		_use()
+		_check("tipa")
+		_go(-3.6, -2.7, 2.2)
+		_go(-10, -.9)
+		print(" pedal cozuldu ", _wait(func(): return game.stage.current >= 2))
+		if n == 4:
+			await _shot("bot-pedal")
+		_go(-7, 2)
+		if n > 2:  # sabun: ördeğe atlayışı doğrudan yerleştirerek yap
+			var a: Actor = game.actors[0]
+			_wait(func(): return absf(game.stage.duck.position.x - .5) < 1.0)
+			a.put(Vector3(game.stage.duck.position.x, 3.5, -5.3))
+			for i in 240:
+				var d := Vector2(game.stage.duck.position.x - a.position.x, -5.3 - a.position.z)
+				if a.position.y > 5.7:
+					d = Vector2(1.6 - a.position.x, -7.0 - a.position.z)
+				game.wish_world = d.limit_length()
+				game.step(1.0 / 60)
+				if game.stage.soap_fall >= 0:
+					break
+			_wait(func(): return game.stage.current >= 3)
+			a.put(Vector3(0, .1, 2))
+		_wait(func(): return game.stage.current >= 3)
+		_steps(200)
+		if n > 3:  # şifre
+			for c: int in game.stage.code:
+				var b: Vector3 = game.stage.BUTTONS[c]
+				_go(b.x, b.z)
+				_go(0, 2.0 if c != 0 else 3.0)
+		_wait(func(): return game.stage.current >= 4)
+		_check("son")
+		_go(-10.3, 5.2)
+		print(" kazandi ", _wait(func(): return game.won))
+		if n == 4:
+			await _shot("bot-kapi")

@@ -30,6 +30,29 @@ var door := Node3D.new()
 var door_solid: Solid
 var steam: Array[MeshInstance3D] = []
 var message := ""
+var _bot_done := false  # otomatik oyuncu pedaldan indi mi
+
+# otomatik oyuncular: 2. bulmacada biri öteki pedala basar, kapı açılınca kapıya, yoksa boş zeminde seni izler
+func bot_goal(i: int) -> Vector3:
+	var hero: Actor = game.actors[game.me]
+	var k := i - 1 if i > game.me else i  # kaçıncı yardımcı
+	if current >= 4:
+		return Vector3(-10.4 + (k % 2) * .5, 0, 3.0 + k * 1.1)
+	if current == 1 and active(1) and k == 0:
+		if level < .05:
+			_bot_done = false  # su taştıysa yeniden
+		if level >= 1.1:
+			_bot_done = true
+		if not _bot_done:
+			# sen mavi pedala gidersen yardımcı kırmızıya geçer
+			return PEDALS[0] if near(hero, PEDALS[1], 2.2) else PEDALS[1]
+	var spot := Vector3(clampf(hero.position.x + (k - 1) * 1.6, -8.0, 6.0), 0, clampf(hero.position.z + 2.0, .6, 6.5))
+	for b: Vector3 in BUTTONS:
+		var away := Vector2(spot.x - b.x, spot.z - b.z)
+		if away.length() < 1.6:
+			away = away.normalized() * 1.6 if away.length() > .01 else Vector2(0, -1.6)
+			spot = Vector3(b.x + away.x, 0, b.z + away.y)
+	return spot
 
 func spawn(i: int) -> Vector3:
 	return Vector3(-1.5 + i * 1.5, .1, 3)
@@ -102,6 +125,7 @@ func reset() -> void:
 	soap.rotation = Vector3.ZERO
 	entered = 0
 	_on = [false, false, false]
+	_bot_done = false
 	code = [0, 1, 2]
 	code.shuffle()
 	for i in 3:
@@ -239,6 +263,9 @@ func tick(dt: float, clock: float) -> void:
 	# renk düğmeleri
 	for i in 3:
 		var p := pressed(BUTTONS[i])
+		if game.bots:
+			var hero: Actor = game.actors[game.me]
+			p = near(hero, BUTTONS[i], .95) and hero.ground != null
 		buttons[i].position.y = BUTTONS[i].y + (.02 if p else .1)
 		if p and not _on[i] and current == 3 and active(3):
 			if code[entered] == i:

@@ -10,6 +10,8 @@ var camera := Camera3D.new()
 var stage: Stage
 var actors: Array[Actor] = []
 var me := 0
+var bots := true                # GEÇİCİ test ayarı: sen 1. oyuncusun, diğerleri otomatik
+var _stuck := {}
 var picked := 0
 
 var started := false
@@ -108,7 +110,7 @@ func reset() -> void:
 	pitch = .52
 	aimed = false
 	show_info()
-	hud.message("Banyo", "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nParmağını kaydırarak dön ve bak. YÜRÜ baktığın yöne götürür; ZIPLA'ya iki kez basarsan çift zıplarsın.\nBirden fazla oyuncuda SIRADAKİ ile karakter değiştir.\n\nBaşlamak için dokun." % actors.size())
+	hud.message("Banyo", "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nParmağını kaydırarak dön ve bak. YÜRÜ baktığın yöne götürür; ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
 
 func start() -> void:
 	if hud.selecting:
@@ -121,6 +123,8 @@ func start() -> void:
 	hud.message("", "")
 
 func next_player() -> void:
+	if bots:
+		return
 	me = (me + 1) % actors.size()
 	hud.walking = false
 	idle = 0.0
@@ -176,10 +180,16 @@ func step(dt: float) -> void:
 		stage.update(dt, clock)
 	hud.use = false
 	hud.use_label = stage.use_label(hero) if started else ""
-	hud.players = actors.size()
+	hud.players = 1 if bots else actors.size()  # otomatik modda SIRADAKİ yok
 	for a in actors:
 		var mine := a == hero
-		var sound := a.step(dt, stage.solids, wish if mine else Vector2.ZERO, jump and mine and started)
+		var move := wish if mine else Vector2.ZERO
+		var hop := jump and mine and started
+		if bots and not mine and started and not won:
+			var drive := _drive(a)
+			move = drive[0]
+			hop = drive[1]
+		var sound := a.step(dt, stage.solids, move, hop)
 		if sound != "":
 			sfx.play(sound)
 		if a.position.y < -5:
@@ -190,6 +200,19 @@ func step(dt: float) -> void:
 		if _flash <= 0:
 			show_info()
 	_follow(dt)
+
+# otomatik oyuncu: bölümün söylediği yere yürür, takılırsa zıplar
+func _drive(a: Actor) -> Array:
+	var goal := stage.bot_goal(actors.find(a))
+	var d := Vector2(goal.x - a.position.x, goal.z - a.position.z)
+	if d.length() < .3:
+		return [Vector2.ZERO, false]
+	var moving := Vector2(a.vel.x, a.vel.z).length() > 1.0
+	_stuck[a] = 0 if moving else _stuck.get(a, 0) + 1
+	var hop: bool = _stuck[a] > 12 and a.ground != null
+	if hop:
+		_stuck[a] = 0
+	return [d.normalized() * minf(.85, d.length()), hop]
 
 func _follow(dt: float) -> void:
 	var hero := actors[me]
