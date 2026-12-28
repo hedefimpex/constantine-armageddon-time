@@ -88,9 +88,15 @@ else:
             node = m.node_tree.nodes.get("bake") or m.node_tree.nodes.new("ShaderNodeTexImage"); node.name = "bake"; node.image = img; m.node_tree.nodes.active = node
         scene.cycles.samples = samples; bpy.ops.object.bake(type=kind, margin=4, **args)
         path = os.path.join(OUT, "k%d_%s.png" % (NO, name)); img.filepath_raw = path; img.file_format = "PNG"; img.save(); maps[name] = path
-    from PIL import ImageChops
+    from PIL import ImageChops, ImageFilter
+    def doldur(im):   # atlastaki boş (siyah) aralıkları komşu renkle doldur: uzaktan siyah benek çıkmasın
+        mask = im.convert("L").point(lambda v: 255 if v > 0 else 0)
+        for _ in range(24):
+            im = Image.composite(im, im.filter(ImageFilter.MaxFilter(3)), mask); mask = mask.filter(ImageFilter.MaxFilter(3))
+        return im
+    doldur(Image.open(maps["normal"]).convert("RGB")).save(maps["normal"])
     col = Image.open(maps["renk"]).convert("RGB"); ao = Image.open(maps["golge"]).convert("L").point(lambda v: int(255 * (.5 + .5 * v / 255)))
-    ImageChops.multiply(col, Image.merge("RGB", (ao, ao, ao))).save(os.path.join(OUT, "k%d_renk.jpg" % NO), quality=92)
+    doldur(ImageChops.multiply(col, Image.merge("RGB", (ao, ao, ao)))).save(os.path.join(OUT, "k%d_renk.jpg" % NO), quality=92)
     for f in ("renk", "golge"): os.remove(maps[f])
     flat = bpy.data.materials.new("m%d" % NO)
     for o in joined:
