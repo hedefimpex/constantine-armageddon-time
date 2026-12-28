@@ -95,7 +95,7 @@ else:
             im = Image.composite(im, im.filter(ImageFilter.MaxFilter(3)), mask); mask = mask.filter(ImageFilter.MaxFilter(3))
         return im
     doldur(Image.open(maps["normal"]).convert("RGB")).save(maps["normal"])
-    col = Image.open(maps["renk"]).convert("RGB"); ao = Image.open(maps["golge"]).convert("L").point(lambda v: int(255 * (.5 + .5 * v / 255)))
+    col = Image.open(maps["renk"]).convert("RGB"); ao = Image.open(maps["golge"]).convert("L").point(lambda v: int(255 * (globals().get("AO_TABAN", .5) + (1 - globals().get("AO_TABAN", .5)) * v / 255)))
     doldur(ImageChops.multiply(col, Image.merge("RGB", (ao, ao, ao)))).save(os.path.join(OUT, "k%d_renk.jpg" % NO), quality=92)
     for f in ("renk", "golge"): os.remove(maps[f])
     flat = bpy.data.materials.new("m%d" % NO)
