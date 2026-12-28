@@ -1,4 +1,4 @@
-# Dokunmatik düğmeler (hepsi sağda), bakış sürüklemesi, üst bilgi ve ileti kutusu.
+# Dokunmatik kumanda: solda joystick, sağda düğmeler, boş yerde sürükleyerek bakış; üst bilgi ve ileti kutusu.
 class_name Hud
 extends Control
 
@@ -15,14 +15,17 @@ var selecting := false
 var selected := 0
 var _portraits: Array[Texture2D] = []  # çizim sırasında bellekte kalmalı
 
-var walking := false
+const STICK_R := 62.0      # joystick topunun gidebildiği uzaklık
+const DEAD := .18          # ortadaki ölü bölge
+
+var stick := Vector2.ZERO  # x: sağ, y: aşağı; uzunluk 0..1
 var jump := false
 var use := false
 var use_label := ""
 
-var _walk_finger := -1
+var _stick_finger := -1
+var _stick_center := Vector2.ZERO
 var _look_finger := -1
-var _slid := ""
 var _held := {}
 var _info: Label
 var _msg: PanelContainer
@@ -89,15 +92,14 @@ func buttons() -> Dictionary:
 	var h := size.y
 	var m := 40.0
 	var out := {
-		"walk": [Vector2(w - m - 54, h - 18 - 54), 54.0],
-		"jump": [Vector2(w - m - 54, h - 132 - 42), 42.0],
+		"jump": [Vector2(w - m - 54, h - 26 - 54), 54.0],
 	}
 	if players > 1:
-		out["next"] = [Vector2(w - m - 116 - 35, h - 26 - 35), 35.0]
+		out["next"] = [Vector2(w - m - 126 - 35, h - 18 - 35), 35.0]
 	if _msg.visible:
 		out["who"] = [Vector2(w - m - 40, 44), 36.0]
 	if use_label != "":
-		out["use"] = [Vector2(w - m - 126 - 35, h - 126 - 35), 35.0]
+		out["use"] = [Vector2(w - m - 40, h - 150 - 35), 38.0]
 	return out
 
 func _hit(p: Vector2) -> String:
@@ -113,9 +115,22 @@ func _press(n: String) -> void:
 		"next": next_player.emit()
 		"use": use = true
 
+# joystick'in boştaki yeri (sol alt)
+func stick_home() -> Vector2:
+	return Vector2(40 + STICK_R + 14, size.y - STICK_R - 30)
+
+# bu bölgeye dokununca joystick parmağın altında belirir
+func stick_zone() -> Rect2:
+	return Rect2(0, size.y * .35, size.x * .42, size.y * .65)
+
+func _move_stick(p: Vector2) -> void:
+	var v := (p - _stick_center) / STICK_R
+	var l := v.length()
+	stick = Vector2.ZERO if l < DEAD else v / l * minf(1.0, (l - DEAD) / (1.0 - DEAD))
+
 func release_all() -> void:
-	walking = false
-	_walk_finger = -1
+	stick = Vector2.ZERO
+	_stick_finger = -1
 	_look_finger = -1
 	_held.clear()
 
@@ -137,31 +152,25 @@ func _input(event: InputEvent) -> void:
 				change_character.emit()
 				return
 			started_touch.emit()
-			if n == "walk":
-				walking = true
-				_walk_finger = event.index
-				_slid = ""
-			elif n != "":
+			if n != "":
 				_press(n)
 				_held[event.index] = n
+			elif _stick_finger < 0 and stick_zone().has_point(p):
+				_stick_finger = event.index
+				_stick_center = p.clamp(Vector2(STICK_R + 8, STICK_R + 8), size - Vector2(STICK_R + 8, STICK_R + 8))
+				_move_stick(p)
 			elif _look_finger < 0:
 				_look_finger = event.index
 		else:
-			if event.index == _walk_finger:
-				walking = false
-				_walk_finger = -1
+			if event.index == _stick_finger:
+				stick = Vector2.ZERO
+				_stick_finger = -1
 			if event.index == _look_finger:
 				_look_finger = -1
 			_held.erase(event.index)
 	elif event is InputEventScreenDrag and not selecting:
-		if event.index == _walk_finger:
-			# YÜRÜ'den başparmağı ZIPLA / ATIL üstüne kaydırmak da basar
-			var n := _hit(get_global_transform_with_canvas().affine_inverse() * event.position)
-			if n == "walk":
-				n = ""
-			if n != "" and n != _slid:
-				_press(n)
-			_slid = n
+		if event.index == _stick_finger:
+			_move_stick(get_global_transform_with_canvas().affine_inverse() * event.position)
 		elif event.index == _look_finger:
 			looked.emit(event.relative)
 
@@ -181,7 +190,7 @@ func _process(_dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var names := {"who": "DEĞİŞ", "walk": "YÜRÜ", "jump": "ZIPLA", "next": "SIRADAKİ", "use": use_label}
+	var names := {"who": "DEĞİŞ", "jump": "ZIPLA", "next": "SIRADAKİ", "use": use_label}
 	var font := get_theme_default_font()
 	if selecting:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#1d1122ee"))
@@ -203,13 +212,20 @@ func _draw() -> void:
 			draw_string(font, Vector2(r.position.x, r.end.y - 8), Character.NAMES[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color("#3a2632"))
 			draw_rect(r, Color("#f39a2b") if i == selected else Color("#7b4434"), false, 4.0 if i == selected else 1.5)
 		return
+	var held := _stick_finger >= 0
+	var sc := _stick_center if held else stick_home()
+	draw_circle(sc, STICK_R, Color("#62302566"), true, -1.0, true)
+	draw_arc(sc, STICK_R, 0, TAU, 64, Color("#ffe2b0cc"), 2.0, true)
+	var knob := sc + stick * STICK_R
+	draw_circle(knob, 30, Color("#f39a2bee") if held else Color("#e7b980cc"), true, -1.0, true)
+	draw_arc(knob, 30, 0, TAU, 40, Color("#fff0cf"), 2.0, true)
 	var all := buttons()
 	for n: String in all:
 		var c: Vector2 = all[n][0]
 		var r: float = all[n][1]
-		var on := (n == "walk" and walking) or _held.values().has(n)
+		var on := _held.values().has(n)
 		var fill := Color("#f39a2bee") if on else (Color("#2f7ac6cc") if n == "use" else Color("#62302599"))
 		draw_circle(c, r, fill, true, -1.0, true)
 		draw_arc(c, r, 0, TAU, 48, Color("#9fe8ff") if n == "use" else Color("#ffe2b0cc"), 2.0, true)
-		var fs := 18 if n == "walk" else 13
+		var fs := 18 if n == "jump" else 13
 		draw_string(font, c + Vector2(-r, fs * .36), names[n], HORIZONTAL_ALIGNMENT_CENTER, r * 2, fs, Color("#fff0cf"))

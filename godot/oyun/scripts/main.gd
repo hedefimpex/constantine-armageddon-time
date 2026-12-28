@@ -110,7 +110,7 @@ func reset() -> void:
 	pitch = .52
 	aimed = false
 	show_info()
-	hud.message("Banyo", "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nParmağını kaydırarak dön ve bak. YÜRÜ baktığın yöne götürür; ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
+	hud.message("Banyo", "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nSoldaki joystick ile yürü, boş yerde parmağını kaydırarak bak. ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
 
 func start() -> void:
 	if hud.selecting:
@@ -126,7 +126,7 @@ func next_player() -> void:
 	if bots:
 		return
 	me = (me + 1) % actors.size()
-	hud.walking = false
+	hud.release_all()
 	idle = 0.0
 	aimed = false
 	sfx.play("click")
@@ -172,9 +172,9 @@ func step(dt: float) -> void:
 		time += dt
 		if wish_world != Vector2.ZERO:
 			wish = wish_world.limit_length()
-		elif hud.walking:
+		elif hud.stick != Vector2.ZERO:
 			aimed = true
-			wish = Vector2(sin(yaw + PI), cos(yaw + PI))
+			wish = stick_world(hud.stick)
 		if hud.use:
 			stage.use(hero)
 		stage.update(dt, clock)
@@ -201,6 +201,12 @@ func step(dt: float) -> void:
 			show_info()
 	_follow(dt)
 
+# joystick yönü ekrana göredir: yukarı = kameranın baktığı yön
+func stick_world(s: Vector2) -> Vector2:
+	var forward := Vector2(sin(yaw + PI), cos(yaw + PI))
+	var right := Vector2(cos(yaw), -sin(yaw))
+	return (right * s.x - forward * s.y).limit_length()
+
 # otomatik oyuncu: bölümün söylediği yere yürür, takılırsa zıplar
 func _drive(a: Actor) -> Array:
 	var goal := stage.bot_goal(actors.find(a))
@@ -217,9 +223,11 @@ func _drive(a: Actor) -> Array:
 func _follow(dt: float) -> void:
 	var hero := actors[me]
 	idle += dt
-	if started and not won and aimed and idle > 2:
+	# kamera yalnız ileri doğru giderken arkaya geçer; yana ya da geriye yürürken dönmez
+	var ahead := maxf(0.0, -hud.stick.y)
+	if started and not won and aimed and idle > 2 and ahead > 0:
 		var d := angle_difference(yaw, hero.head + PI)
-		yaw += clampf(d * minf(1.0, dt * 3.5), -dt * 3.2, dt * 3.2)
+		yaw += clampf(d * minf(1.0, dt * 2.0), -dt * 2.2, dt * 2.2) * ahead
 	look = look.lerp(hero.position + Vector3(0, 1.4, 0), minf(1.0, dt * 8))
 	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var dist := 10.0

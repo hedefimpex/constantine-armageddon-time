@@ -2,6 +2,7 @@
 
 1-4 oyuncu, bölüm başına birbirine bağlı 4 bulmaca; oyuncu sayısı kadarı aktif, kalanlar kendiliğinden çözülür.
 Ağ henüz yok: tek telefonda SIRADAKİ ile karakter değiştirilerek denenir.
+Kumanda: solda joystick (ekrana göre yön, hafif itince yavaş), sağda ZIPLA / kullan düğmesi, boş yerde sürükleyerek bakış.
 
 - `scripts/main.gd` kumanda, kamera, oyuncular · `scripts/actor.gd` oyuncu hareketi
 - `scripts/stage.gd` bölüm tabanı (bulmaca zinciri, plaka, yardımcılar)
