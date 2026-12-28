@@ -10,6 +10,9 @@ signal next_player
 signal next_stage
 
 var stage_name := "Banyo"
+var cinema := false  # geçiş sahnesi: kumanda gizli, dokunuş atlar
+var fade := 0.0      # ekran kararması 0..1
+var caption := ""
 
 var count := 1     # oyuncu sayısı (seçim ekranı)
 var players := 1
@@ -140,6 +143,10 @@ func release_all() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var p: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+		if cinema:
+			if event.pressed:
+				started_touch.emit()
+			return
 		if selecting:
 			if event.pressed:
 				for n in 4:
@@ -195,12 +202,20 @@ func card(i: int) -> Rect2:
 
 func _process(_dt: float) -> void:
 	_msg.modulate.a = 0.0 if selecting else 1.0
-	_info.get_parent().visible = not selecting
+	_info.get_parent().visible = not selecting and not cinema
 	queue_redraw()
 
 func _draw() -> void:
 	var names := {"who": "DEĞİŞ", "jump": "ZIPLA", "next": "SIRADAKİ", "use": use_label}
 	var font := get_theme_default_font()
+	if cinema:
+		if fade > 0:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
+		draw_string_outline(font, Vector2(0, size.y - 34), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, 8, Color("#1d1122"))
+		draw_string(font, Vector2(0, size.y - 34), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color("#fff0cf"))
+		return
+	if fade > 0 and not selecting:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
 	if selecting:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#1d1122ee"))
 		draw_string(font, Vector2(0, 31), "Oyuncu sayısı:", HORIZONTAL_ALIGNMENT_RIGHT, size.x / 2 + 30, 17, Color("#fff0cf"))

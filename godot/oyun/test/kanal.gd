@@ -150,5 +150,6 @@ func _run() -> void:
 	# kazanınca dokunuş sıradaki bölüme geçmeli
 	game.clock += 3.0
 	game.start()
-	print("siradaki bolum: ", game.stage.title())
+	print("gecis basladi ", game.travel != null)
+	print("gecis bitti ", _wait(func(): return game.travel == null, 700), " siradaki bolum: ", game.stage.title())
 	quit()

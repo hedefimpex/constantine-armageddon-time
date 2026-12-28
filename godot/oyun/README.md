@@ -19,3 +19,5 @@ Seçim ekranının sağ üstündeki düğme bölümü değiştirir; bölüm biti
 1. **Banyo**: tıpa, iki pedal, ördekten sıçrama, renk şifresi.
 2. **Kanalizasyon** (`stages/kanalizasyon/`): vana (su iner, köprü çıkar), iki plaka, süreli kapak, fare tuzağı.
    Sahne kodla kurulur, taş dokusu `godot/dokular/kanalizasyon/tas.py` ile üretilir. Test: `test/kanal.gd`.
+
+Bölüm bitince dokunuşla balon yolculuğu başlar (`scripts/transition.gd`, ~10 sn, dokunarak atlanır). Test: `test/gecis.gd`.

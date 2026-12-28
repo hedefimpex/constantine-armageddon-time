@@ -10,6 +10,7 @@ var hud := Hud.new()
 var camera := Camera3D.new()
 var stage: Stage
 var stage_index := -1
+var travel: Transition   # bölümler arası balon yolculuğu
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var actors: Array[Actor] = []
@@ -79,6 +80,7 @@ func load_stage(i: int) -> void:
 	if stage:
 		stage.free()
 	stage_index = i
+	env.background_mode = Environment.BG_COLOR
 	# varsayılan ışık; bölüm kendi havasını verebilir
 	env.background_color = Color("#171026")
 	env.ambient_light_color = Color("#c9c4e8")
@@ -140,15 +142,46 @@ func reset() -> void:
 	hud.message(stage.title(), "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nSoldaki joystick ile yürü, boş yerde parmağını kaydırarak bak. ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
 
 func start() -> void:
+	if travel:
+		travel.skip()
+		return
 	if hud.selecting:
 		return
 	if won:
 		if clock - won_at < 1.5:
 			return
-		load_stage((stage_index + 1) % STAGES.size())   # sıradaki bölüme geç
+		depart((stage_index + 1) % STAGES.size())
 		return
 	started = true
 	hud.message("", "")
+
+# sıradaki bölüme balonla geç
+func depart(i: int) -> void:
+	var cast := actors.map(func(a: Actor): return a.character.id)
+	for a in actors:
+		a.free()
+	actors.clear()
+	stage.free()
+	stage = null
+	hud.release_all()
+	hud.message("", "")
+	hud.cinema = true
+	hud.fade = 1.0
+	hud.caption = "Sıradaki bölüm: %s" % STAGE_NAMES[i]
+	travel = Transition.new(self, cast, i)
+	add_child(travel)
+
+func _travel(dt: float) -> void:
+	travel.update(dt)
+	hud.fade = maxf(1.0 - travel.t / .5, smoothstep(Transition.FADE, Transition.END - .2, travel.t))
+	if travel.done:
+		var i := travel.next
+		travel.free()
+		travel = null
+		hud.cinema = false
+		load_stage(i)
+		look = actors[0].position + Vector3(0, 1.4, 0)
+		cam_dist = 10.0
 
 func next_player() -> void:
 	if bots:
@@ -194,6 +227,10 @@ func _notification(what: int) -> void:
 
 func step(dt: float) -> void:
 	clock += dt
+	if travel:
+		_travel(dt)
+		return
+	hud.fade = maxf(0.0, hud.fade - dt * 2.0)
 	var hero := actors[me]
 	var wish := Vector2.ZERO
 	var jump := hud.jump
