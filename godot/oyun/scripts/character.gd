@@ -2,8 +2,8 @@
 class_name Character
 extends Node3D
 
-const NAMES := ["Çuval", "Tahta", "Alev", "Mira", "Nehir", "Can", "Kerem", "Aras", "Emir", "Bora"]
-const KINDS := ["Çuval bebek", "Ahşap robot", "Savaşçı kız", "Keçe bebek", "Hamur bebek", "Yamalı bebek", "Örgü bebek", "Ahşap denizci", "Çorap bebek", "Mantar bebek"]
+const NAMES := ["Çuval", "Tahta", "Alev", "Bilge", "Nehir", "Can", "Kerem", "Aras", "Emir", "Bora"]
+const KINDS := ["Çuval bebek", "Ahşap robot", "Savaşçı kız", "Sakallı cüce", "Hamur bebek", "Yamalı bebek", "Örgü bebek", "Ahşap denizci", "Çorap bebek", "Mantar bebek"]
 const SIZE := 0.63  # boy, çarpışma yüksekliğine (1.7) uyar
 
 var id := 0
