@@ -11,7 +11,7 @@ var puzzles: Array[Dictionary] = []  # {name, hint, auto: Callable}
 var current := 0
 var _wait := 0.0
 var back_z := -7.6  # kameranın arkaya gidebildiği sınır
-var fixed_cam := false  # küçük odalar: kamera bütün odayı görür, oyuncuyu hafifçe izler
+var side_x := 10.6  # kameranın gidebildiği yan sınır (±x)
 
 func load_scene(folder: String) -> void:
 	var room: Node3D = load(folder + "/banyo.glb").instantiate()

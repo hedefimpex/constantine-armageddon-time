@@ -64,7 +64,8 @@ func spawn(i: int) -> Vector3:
 func build() -> void:
 	load_scene("res://stages/banyo")
 	foam = find_child("kopuk", true, false)
-	fixed_cam = true
+	side_x = 8.6
+	back_z = -8.6
 	puzzles = [
 		{"name": "Tıpa", "hint": "klozetin üstündeki tıpayı küvetin giderine tak", "auto": _plug_in},
 		{"name": "Musluk", "hint": "iki pedala birlikte bas, su yeşil çizgide kalsın", "auto": _auto_fill},

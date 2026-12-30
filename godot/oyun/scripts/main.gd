@@ -37,10 +37,8 @@ var cam_dist := 10.0
 var _flash := 0.0
 
 # geriye 3 adım yürününce kamera karakterin arkasına geçer
-const BACK_DISTANCE := 3.0 * PI / 3.4   # 3 adım (yürüme canlandırmasında bir adım PI/3.4 birim)
-var _back := 0.0              # geriye yürünen yol
-var _walked := 0.0
-var behind := false           # kamera arkaya dönüyor / döndü; joystick eski yönüne göre okunur
+const CAM_DIST := 7.5
+var behind := false           # joystick basılıyken yön, basıldığı andaki kamera açısına göre okunur
 var _behind_yaw := 0.0
 var _behind_stick := Vector2.ZERO
 
@@ -102,7 +100,7 @@ func load_stage(i: int) -> void:
 		Style.apply(stage)
 	hud.stage_name = STAGE_NAMES[i]
 	hud.stage_count = STAGES.size()
-	camera.fov = 42.0 if stage.fixed_cam else 50.0
+	camera.fov = 55.0
 	setup(picked, hud.count)
 
 # n oyuncu: ilki seçilen karakter, diğerleri sıradaki farklı karakterler
@@ -113,7 +111,6 @@ func setup(character: int, n: int) -> void:
 	for i in n:
 		var a := Actor.new((character + i * 3) % Character.NAMES.size())
 		add_child(a)
-		a.scale = Vector3.ONE * (1.35 if stage.fixed_cam else 1.0)  # bütün oda görünürken seçilsinler (çarpışma aynı)
 		actors.append(a)
 		if stylized:
 			Style.apply(a, .045)  # karakter modeli 0.63 ölçekli
@@ -152,10 +149,10 @@ func reset() -> void:
 	for i in actors.size():
 		actors[i].carry = null
 		actors[i].put(stage.spawn(i))
-		actors[i].face = 0.0
-		actors[i].head = 0.0
+		actors[i].face = PI   # sırtı kameraya
+		actors[i].head = PI
 	yaw = 0.0
-	pitch = .58 if stage.fixed_cam else .52
+	pitch = .45
 	aimed = false
 	show_info()
 	hud.message(stage.title(), "Dört bulmaca birbirine bağlı; oyuncu sayısı kadarı sana kalır (%d), gerisi kendiliğinden çözülür.\nSoldaki joystick ile yürü, boş yerde parmağını kaydırarak bak. ZIPLA'ya iki kez basarsan çift zıplarsın.\n%s\n\nBaşlamak için dokun." % [actors.size(), "Test ayarı: diğer oyuncular otomatik hareket eder." if bots else "Birden fazla oyuncuda SIRADAKİ ile karakter değiştir."])
@@ -219,10 +216,7 @@ func turn(d: Vector2) -> void:
 	if not started:
 		return
 	yaw -= d.x * .0065
-	pitch = clampf(pitch + d.y * .005, -.2, 1.25)
-	if stage.fixed_cam:
-		yaw = clampf(yaw, -.45, .45)
-		pitch = clampf(pitch, .48, 1.1)
+	pitch = clampf(pitch + d.y * .005, .1, 1.2)
 	idle = 0.0
 	if d.x != 0:
 		_cancel_behind()
@@ -259,6 +253,7 @@ func step(dt: float) -> void:
 	var wish := Vector2.ZERO
 	var jump := hud.jump
 	hud.jump = false
+	_track_back()
 	if started and not won:
 		time += dt
 		if wish_world != Vector2.ZERO:
@@ -301,26 +296,17 @@ func stick_world(s: Vector2) -> Vector2:
 
 func _cancel_behind() -> void:
 	behind = false
-	_back = 0.0
 
-func _track_back(hero: Actor) -> void:
-	var gone := clampf(hero.walked - _walked, 0.0, .5)
-	_walked = hero.walked
+# kamera dönerken karakter düz yürüsün (daireler çizmesin) diye yön çerçevesi sabit tutulur;
+# parmak belirgin biçimde başka yöne kayınca o anki kamera açısına göre yeniden okunur
+func _track_back() -> void:
 	var s := hud.stick
 	if s == Vector2.ZERO:
 		_cancel_behind()
-	elif behind:
-		# parmak belirgin biçimde başka yöne kayınca yeni kamera açısına geçilir
-		if absf(s.angle_to(_behind_stick)) > .7:
-			_cancel_behind()
-	elif s.y > .35 and absf(s.x) < s.y:
-		_back += gone
-		if _back >= BACK_DISTANCE:
-			behind = true
-			_behind_yaw = yaw
-			_behind_stick = s
-	else:
-		_back = 0.0
+	elif not behind or absf(s.angle_to(_behind_stick)) > .6:
+		behind = true
+		_behind_yaw = yaw
+		_behind_stick = s
 
 # otomatik oyuncu: bölümün söylediği yere yürür, takılırsa zıplar
 func _drive(a: Actor) -> Array:
@@ -337,39 +323,25 @@ func _drive(a: Actor) -> Array:
 		_stuck[a] = 0
 	return [d.normalized() * minf(.85, d.length()), hop]
 
+# kamera hep karakterin arkasında gezer
 func _follow(dt: float) -> void:
 	var hero := actors[me]
-	idle += dt
-	if stage.fixed_cam:
-		var want := Vector3(hero.position.x * .3, 2.3, hero.position.z * .25 - 1.7)
-		look = look.lerp(want, minf(1.0, dt * 4))
-		camera.position = look + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * 25.0
-		camera.look_at(look)
-		return
-	# kamera yalnız ileri doğru giderken arkaya geçer; yana ya da geriye yürürken dönmez
-	_track_back(hero)
-	var ahead := maxf(0.0, -hud.stick.y)
-	if behind and started and not won:
+	if started and not won and (hud.stick != Vector2.ZERO or wish_world != Vector2.ZERO):
 		var turn_by := angle_difference(yaw, hero.head + PI)
-		yaw += clampf(turn_by * minf(1.0, dt * 4.0), -dt * 3.5, dt * 3.5)
-	elif started and not won and aimed and idle > 2 and ahead > 0:
-		var d := angle_difference(yaw, hero.head + PI)
-		yaw += clampf(d * minf(1.0, dt * 2.0), -dt * 2.2, dt * 2.2) * ahead
+		yaw += clampf(turn_by * minf(1.0, dt * 3.0), -dt * 3.0, dt * 3.0)
 	look = look.lerp(hero.position + Vector3(0, 1.4, 0), minf(1.0, dt * 8))
-	var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
-	var dist := 10.0
-	var d := 1.5
-	while d < 10:
-		var p := look + dir * d
-		# duvarlar kameranın dışarı çıkmasını engeller
-		if p.z < stage.back_z or p.x < -10.6 or p.x > 10.6 or p.z > 14:
-			dist = maxf(3.0, d - .3)
-			break
-		d += .25
-	cam_dist += (dist - cam_dist) * minf(1.0, dt * (12.0 if dist < cam_dist else 3.0))
-	camera.position = look + dir * cam_dist
-	# duvara yaklaşınca yukarıdan bak
-	camera.position.y += (10.0 - cam_dist) * .45
+	var back := Vector2(sin(yaw), cos(yaw))
+	var reach := CAM_DIST * cos(pitch)
+	# duvara yaklaşınca geri gidemeyen kamera yukarı çıkar (uzaklık aynı kalır)
+	var room := reach
+	if absf(back.x) > .001:
+		room = minf(room, (stage.side_x - signf(back.x) * look.x) / absf(back.x))
+	if back.y < -.001:
+		room = minf(room, (look.z - stage.back_z) / -back.y)
+	room = maxf(room, 1.5)
+	cam_dist += (room - cam_dist) * minf(1.0, dt * (12.0 if room < cam_dist else 3.0))
+	var h := minf(cam_dist, CAM_DIST - .1)
+	camera.position = look + Vector3(back.x * h, sqrt(CAM_DIST * CAM_DIST - h * h), back.y * h)
 	camera.look_at(look)
 
 func _process(delta: float) -> void:

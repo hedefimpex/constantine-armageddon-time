@@ -2,7 +2,7 @@
 
 1-4 oyuncu, bölüm başına birbirine bağlı 4 bulmaca; oyuncu sayısı kadarı aktif, kalanlar kendiliğinden çözülür.
 Ağ henüz yok: tek telefonda SIRADAKİ ile karakter değiştirilerek denenir.
-Kumanda: solda joystick (ekrana göre yön, hafif itince yavaş), sağda ZIPLA / kullan düğmesi, boş yerde sürükleyerek bakış. Geriye 3 adım yürününce kamera karakterin arkasına geçer.
+Kumanda: solda joystick (ekrana göre yön, hafif itince yavaş), sağda ZIPLA / kullan düğmesi, boş yerde sürükleyerek bakış. Kamera yürürken hep karakterin arkasına döner; duvar dibinde yukarı çıkar.
 
 - `scripts/main.gd` kumanda, kamera, oyuncular · `scripts/actor.gd` oyuncu hareketi
 - `scripts/stage.gd` bölüm tabanı (bulmaca zinciri, plaka, yardımcılar)
@@ -15,7 +15,7 @@ Geçici test ayarı: `scripts/main.gd` içindeki `bots := true` ile yalnız 1. o
 ## Bölümler
 
 Şu an yalnız **Banyo** var: klozetin üstündeki tıpa, iki pedal, ördekten sıçrama, renk şifresi.
-Sahne kullanıcının referans görseline göre kurulu (`blender/banyo.py`); kamera bütün odayı görür.
+Sahne kullanıcının referans görseline göre kurulu (`blender/banyo.py`).
 Kanalizasyon, Çocuk Odası ve Araba İçi yeniden yapılandırılacak; eski hâlleri git geçmişinde (`ed61436`).
 
 Bölüm bitince dokunuşla balon yolculuğu başlar (`scripts/transition.gd`, ~10 sn, dokunarak atlanır). Test: `test/gecis.gd`.
